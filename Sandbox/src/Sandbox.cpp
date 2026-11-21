@@ -20,7 +20,7 @@ public:
 		CLIENT_INFO("Sandbox initialized");
 
 		const std::filesystem::path mediaPath =
-			R"(C:\Personals\Game Engine Development\Development\plagc\third-party\ogre-next\Samples\Media)";
+			R"(Media)";
 
 		// 1. Initialize materials and one scene.
 		m_MaterialSystem = plagc::CreateMaterialSystem(mediaPath.string());
@@ -44,6 +44,9 @@ public:
 
 		// 3. Solid-colour PBS metal.
 		const auto metalMaterial = materials.RegisterMaterial(plagc::MaterialType::PBS, "Sandbox.Metal");
+		const auto floorMaterail = materials.RegisterMaterial(plagc::MaterialType::PBS, "Sandbox.Floor");
+
+		materials.SetColor(floorMaterail, { 0.85f, 0.72f, 0.42f, 1.0f });
 
 		materials.SetColor(metalMaterial, { 0.85f, 0.72f, 0.42f, 1.0f });
 		materials.SetMetalness(metalMaterial, 0.8f);
@@ -58,11 +61,17 @@ public:
 		materials.SetTexture(normalMaterial, plagc::MaterialTexture::BaseColor, "Panels_Diffuse.png");
 		materials.SetTexture(normalMaterial, plagc::MaterialTexture::Normal, "Panels_Normal_Tangent.png");
 
-		// 5. Two separate Items share the same mesh.
+		// 5. three separate Items share the same mesh.
 		m_MetalNode = scene.CreateNode("MetalNode");
 		scene.SetNodePosition(m_MetalNode, -2.1f, 0.0f, 0.0f);
 		const auto metalItem = scene.CreateItem("MetalCube", cubeMesh, m_MetalNode);
 		scene.SetMaterial(metalItem, metalMaterial);
+
+		m_FloorNode = scene.CreateNode("FloorNode");
+		scene.SetNodePosition(m_FloorNode, 0.0f, -3.0f, 0.0f);
+		const auto floorItem = scene.CreateItem("Floor", cubeMesh, m_FloorNode);
+		scene.SetMaterial(floorItem, floorMaterail);
+		scene.SetNodeScale(m_FloorNode, 5.0f, 0.5f, 5.0f);
 
 		m_NormalNode = scene.CreateNode("NormalNode");
 		scene.SetNodePosition(m_NormalNode, 2.1f, 0.0f, 0.0f);
@@ -131,6 +140,7 @@ private:
 		}
 	}
 
+	plagc::SceneNodeHandle m_FloorNode = plagc::InvalidSceneNode;
 	plagc::SceneNodeHandle m_MetalNode = plagc::InvalidSceneNode;
 	plagc::SceneNodeHandle m_NormalNode = plagc::InvalidSceneNode;
 	std::chrono::steady_clock::time_point m_LastUpdate{};

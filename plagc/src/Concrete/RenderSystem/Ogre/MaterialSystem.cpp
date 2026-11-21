@@ -71,17 +71,6 @@ namespace plagc
 		m_HlmsUnlit = static_cast<Ogre::HlmsUnlit*>(m_HlmsManager->getHlms(Ogre::HLMS_UNLIT));
 		m_HlmsPbs = static_cast<Ogre::HlmsPbs*>(m_HlmsManager->getHlms(Ogre::HLMS_PBS));
 
-		// Enable shader debugging for Vulkan GLSL compilation.
-		const fs::path shaderDebugPath = "C:/Personals/Game Engine Development/Debug";
-
-		fs::create_directories(shaderDebugPath);
-
-		m_HlmsPbs->setDebugOutputPath(
-			true,
-			false,
-			shaderDebugPath.generic_string() + "/"
-		);
-
 		CORE_INFO("Ogre Material System Initialized");
 		CORE_INFO("HLMS Unlit Registered");
 		CORE_INFO("HLMS PBS Registered");

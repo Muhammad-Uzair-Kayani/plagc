@@ -241,9 +241,7 @@ namespace plagc
     {
         if (!m_Workspace) return;
         if (!m_Workspace->isValid()) throw std::runtime_error("Cannot update an invalid Ogre workspace");
-        CORE_DEBUG("Shadow debug: entering renderOneFrame");
         if (!m_Root->renderOneFrame()) throw std::runtime_error("Ogre renderOneFrame failed");
-        CORE_DEBUG("Shadow debug: renderOneFrame completed");
     }
 
     OgreRenderer::~OgreRenderer()
