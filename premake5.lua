@@ -4,12 +4,16 @@ THIRD_PARTY_DIR = path.join(ROOT_DIR, "third-party")
 
 GLFW_DIR   = path.join(THIRD_PARTY_DIR, "glfw")
 SPDLOG_DIR = path.join(THIRD_PARTY_DIR, "spdlog")
+ENTT_DIR = path.join(THIRD_PARTY_DIR, "entt")
 
 if not os.isfile(path.join(GLFW_DIR, "include/GLFW/glfw3.h")) then
     error("Missing GLFW submodule. Run: git submodule update --init --recursive")
 end
 if not os.isfile(path.join(SPDLOG_DIR, "include/spdlog/spdlog.h")) then
     error("Missing spdlog submodule. Run: git submodule update --init --recursive")
+end
+if not os.isfile(path.join(ENTT_DIR, "src/entt/entt.hpp")) then
+    error("Missing EnTT submodule. Run: git submodule update --init --recursive")
 end
 
 workspace "plagc"
@@ -42,9 +46,14 @@ workspace "plagc"
 
     filter {}
 group "Dependencies"
-include "Scripts/premake/GLFW.lua"
-include "Scripts/premake/OGRE.lua"
-createOgreProjects()
+
+    include "Scripts/premake/GLFW.lua"
+    include "Scripts/premake/SPDLOG.lua"
+    include "Scripts/premake/ENTT.lua"
+
+    include "Scripts/premake/OGRE.lua"
+    createOgreProjects()
+
 group ""
 
 include "plagc"

@@ -13,3 +13,6 @@
 [submodule "third-party/rapidjson"]
 	path = third-party/rapidjson
 	url = https://github.com/Tencent/rapidjson.git
+[submodule "third-party/entt"]
+	path = third-party/entt
+	url = https://github.com/skypjack/entt.git

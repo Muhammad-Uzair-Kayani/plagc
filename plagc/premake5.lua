@@ -34,24 +34,30 @@ project "plagc"
 
     externalincludedirs {
     	path.join(GLFW_DIR, "include"),
-    	path.join(SPDLOG_DIR, "include")
+    	path.join(SPDLOG_DIR, "include"),
+    	path.join(ENTT_DIR, "src")
     }
 
     useOgreHeaders()
     linkOgreVulkan() -- Source-built Ogre project dependencies
 
     defines {
-        "GLFW_INCLUDE_NONE",
-        "SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE",
-	"OGRE_NEXT"
+    	"GLFW_INCLUDE_NONE",
+    	"SPDLOG_COMPILED_LIB",
+    	"SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE",
+    	"OGRE_NEXT"
     }
 
     enablepch "On"
     pchheader "pch.h"
     pchsource (path.join(ROOT_DIR, "plagc/pch/pch.cpp"))
 
-    -- GLFW is built separately and linked into Sandbox.
-    links { "GLFW" }
+    -- Dependencies are built separately and linked into Sandbox.
+    links {
+    "GLFW",
+    "spdlog",
+    "EnTT"
+    }
 
     filter "action:vs*"
         buildoptions { "/utf-8" }

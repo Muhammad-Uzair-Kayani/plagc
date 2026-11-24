@@ -49,8 +49,8 @@ public:
 		materials.SetColor(floorMaterail, { 0.85f, 0.72f, 0.42f, 1.0f });
 
 		materials.SetColor(metalMaterial, { 0.85f, 0.72f, 0.42f, 1.0f });
-		materials.SetMetalness(metalMaterial, 0.8f);
-		materials.SetRoughness(metalMaterial, 0.2f);
+		materials.SetMetalness(metalMaterial, 0.9f);
+		materials.SetRoughness(metalMaterial, 0.1f);
 
 		// 4. PBS material with diffuse and normal textures.
 		const auto normalMaterial = materials.RegisterMaterial(plagc::MaterialType::PBS, "Sandbox.NormalMapped");

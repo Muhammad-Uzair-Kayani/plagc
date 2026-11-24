@@ -22,22 +22,29 @@ project "Sandbox"
     }
 
     includedirs {
-        path.join(ROOT_DIR, "Sandbox/src"),
-        path.join(ROOT_DIR, "plagc/header"),
-        path.join(ROOT_DIR, "plagc/src"),  -- temporary: public header dependencies
-        path.join(GLFW_DIR, "include"),
-        path.join(SPDLOG_DIR, "include")
+    	path.join(ROOT_DIR, "Sandbox/src"),
+    	path.join(ROOT_DIR, "plagc/header"),
+    	path.join(ROOT_DIR, "plagc/src"),
+    	path.join(GLFW_DIR, "include"),
+    	path.join(SPDLOG_DIR, "include"),
+    	path.join(ENTT_DIR, "src")
     }
 
     useOgreHeaders()
 
     defines {
-        "GLFW_INCLUDE_NONE",
-        "SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE"
+    	"GLFW_INCLUDE_NONE",
+    	"SPDLOG_COMPILED_LIB",
+    	"SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE"
     }
     enablepch "Off"
 
-    links { "plagc", "GLFW" }
+    links {
+    "plagc",
+    "GLFW",
+    "spdlog",
+    "EnTT"
+    }
 
     linkOgreVulkan()
     copyOgreMediaToSandbox()
