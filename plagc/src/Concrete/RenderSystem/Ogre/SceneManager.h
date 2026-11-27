@@ -45,6 +45,7 @@ namespace plagc
         void SetNodePosition(SceneNodeHandle node, float x, float y, float z) override;
         void SetNodeScale(SceneNodeHandle node, float x, float y, float z) override;
         void SetNodeRotation(SceneNodeHandle node, float yaw, float pitch, float roll) override;
+        void SetNodeOrientation(SceneNodeHandle node, float w, float x, float y, float z) override;
         SceneVector3 GetNodePosition(SceneNodeHandle node) const override;
 
         SceneItemHandle CreateItem(const std::string& name, ResourceHandle mesh, SceneNodeHandle node) override;

@@ -58,6 +58,7 @@ namespace plagc
         virtual void SetNodePosition(SceneNodeHandle node, float x, float y, float z) = 0;
         virtual void SetNodeScale(SceneNodeHandle node, float x, float y, float z) = 0;
         virtual void SetNodeRotation(SceneNodeHandle node, float yaw, float pitch, float roll) = 0;
+        virtual void SetNodeOrientation(SceneNodeHandle node, float w, float x, float y, float z) = 0;
         virtual SceneVector3 GetNodePosition(SceneNodeHandle node) const = 0;
 
         virtual SceneItemHandle CreateItem(const std::string& name, ResourceHandle mesh, SceneNodeHandle node) = 0;

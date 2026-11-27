@@ -1,11 +1,5 @@
 #include <plagc.h>
 
-#include <OgreRoot.h>
-#include <OgreSceneManager.h>
-#include <OgreSceneNode.h>
-#include <OgreLight.h>
-#include <OgreColourValue.h>
-
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -27,6 +21,7 @@ public:
 		m_Scenes.emplace_back(
 			plagc::CreateSceneManager("Sandbox.Main", *m_MaterialSystem, 1u)
 		);
+
 		auto& scene = *m_Scenes.front();
 		auto& materials = *m_MaterialSystem;
 

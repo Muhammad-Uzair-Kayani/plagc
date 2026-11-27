@@ -32,6 +32,11 @@ namespace plagc
         if (root->hasSceneManager(name)) throw std::runtime_error("Scene already exists: " + name);
 
         m_SceneManager = root->createSceneManager(Ogre::ST_GENERIC, workerThreads, name);
+
+		CORE_INFO("Requested Ogre workers: {}", workerThreads);
+
+		CORE_INFO("Actual Ogre workers: {}", m_SceneManager->getNumWorkerThreads());
+
         if (!m_SceneManager) throw std::runtime_error("Failed to create Ogre SceneManager: " + name);
     }
 
@@ -255,7 +260,16 @@ namespace plagc
         RequireNode(handle)->setOrientation(orientation);
     }
 
-    SceneVector3 OgreSceneManager::GetNodePosition(SceneNodeHandle handle) const
+
+	void OgreSceneManager::SetNodeOrientation(SceneNodeHandle handle, float w, float x, float y, float z)
+	{
+		Ogre::Quaternion orientation(w, x, y, z);
+		orientation.normalise();
+		RequireNode(handle)->setOrientation(orientation);
+	}
+
+
+	SceneVector3 OgreSceneManager::GetNodePosition(SceneNodeHandle handle) const
     {
         const Ogre::Vector3 position = RequireNode(handle)->getPosition();
         return { position.x, position.y, position.z };
