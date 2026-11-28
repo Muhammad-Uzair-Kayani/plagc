@@ -60,67 +60,7 @@ namespace plagc
 
 	void World::OnUpdate()
 	{
-		if (m_Scene == InvalidScene) return;
-		auto& factory = SceneFactory::Get();
-		const auto state = factory.GetSceneState(m_Scene);
-		if (state != AssetState::Requested && state != AssetState::Loading && state != AssetState::Ready) return;
-
-		for (const auto entity : m_Registry.view<TransformComponent>())
-		{
-			const auto* item = m_Registry.try_get<ItemComponent>(entity);
-			const auto* camera = m_Registry.try_get<CameraComponent>(entity);
-			const auto* light = m_Registry.try_get<LightComponent>(entity);
-			const auto* material = m_Registry.try_get<MaterialComponent>(entity);
-			RenderState current;
-			current.Transform = m_Registry.get<TransformComponent>(entity);
-			if (item) { current.Node = item->Node; current.Item = item->Item; }
-			if (camera) current.Camera = camera->Handle;
-			if (light) current.Light = light->Handle;
-			if (material) current.Material = material->Material;
-			if (!current.Node && !current.Item && !current.Camera && !current.Light)
-			{
-				m_RenderStates.erase(entity);
-				continue;
-			}
-			const auto it = m_RenderStates.find(entity);
-			const auto* previous = it == m_RenderStates.end() ? nullptr : &it->second;
-			const auto& t = current.Transform;
-			const bool changed = !previous || !SameTransform(previous->Transform, t);
-			const auto available = [](AssetState state)
-			{
-				return state == AssetState::Requested || state == AssetState::Loading || state == AssetState::Ready;
-			};
-			// Factories now track individual object lifetimes. Do not submit updates
-			// for failed or released handles; keep the existing transform path otherwise.
-			if ((changed || !previous || previous->Node != current.Node || previous->Item != current.Item ||
-				previous->Camera != current.Camera || previous->Light != current.Light || previous->Material != current.Material) &&
-				((current.Node && !available(factory.GetNodeState(m_Scene, current.Node))) ||
-				(current.Item && !available(factory.GetItemState(m_Scene, current.Item))) ||
-				(current.Camera && !available(factory.GetCameraState(m_Scene, current.Camera))) ||
-				(current.Light && !available(factory.GetLightState(m_Scene, current.Light)))))
-			{
-				m_RenderStates.erase(entity);
-				continue;
-			}
-			const auto& p = t.Position;
-			const auto& s = t.Scale;
-			const auto& q = t.Orientation;
-			if (current.Node && (changed || previous->Node != current.Node))
-				factory.SetNodeTransform(m_Scene, current.Node, {p.X,p.Y,p.Z}, {s.X,s.Y,s.Z}, q.W,q.X,q.Y,q.Z);
-			if (current.Camera && (changed || previous->Camera != current.Camera))
-			{
-				const auto d = Forward(q);
-				factory.SetCameraTransform(m_Scene, current.Camera, {p.X,p.Y,p.Z}, {d.X,d.Y,d.Z});
-			}
-			if (current.Light && (changed || previous->Light != current.Light))
-			{
-				const auto d = Forward(q);
-				factory.SetLightTransform(m_Scene, current.Light, {p.X,p.Y,p.Z}, {d.X,d.Y,d.Z});
-			}
-			if (current.Item && current.Material && (!previous || previous->Item != current.Item || previous->Material != current.Material))
-				factory.SetMaterial(m_Scene, current.Item, current.Material);
-			m_RenderStates.insert_or_assign(entity, current);
-		}
+		
 	}
 
 	Entity World::CreateEntity(const std::string& name)

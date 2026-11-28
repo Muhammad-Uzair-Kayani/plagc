@@ -15,6 +15,7 @@ namespace plagc
 			return m_WaitBuffer.EnQueue(std::move(e));
 		}
 
+		CORE_WARN("Event Type Not Added to Queue");
 		return false;
 		
 	}
@@ -49,7 +50,7 @@ namespace plagc
 			return;
 		}
 
-		CORE_WARN("Event Type Not Added to Queue");
+		CORE_INFO("No Event Observer for Event Type");
 	}
 
 }

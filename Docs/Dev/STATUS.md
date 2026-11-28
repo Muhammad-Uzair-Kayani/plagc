@@ -11,8 +11,8 @@
 - [x] Window creation and lifetime
 - [x] Central event system
 - [x] Job System
-- [ ] Rendering
-- [ ] ECS
+- [x] Rendering
+- [x] ECS
 - [ ] Physics
 - [ ] Asset Manager
 - [ ] Animation System
