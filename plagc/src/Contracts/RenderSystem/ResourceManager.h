@@ -1,5 +1,7 @@
 #pragma once
 #include "Core/Core.h"
+#include "Contracts/RenderSystem/Mesh.h"
+#include "Contracts/RenderSystem/Texture.h"
 
 #include <cstdint>
 #include <string>
@@ -26,11 +28,13 @@ namespace plagc
 
         virtual void AddResourceLocation(const std::string& path, const std::string& group = "General", bool recursive = false) = 0;
 
-        virtual ResourceHandle LoadMesh(const std::string& name, const std::string& group = "General") = 0;
-        virtual ResourceHandle LoadTexture(const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB) = 0;
+        virtual ResourceHandle LoadMesh(ResourceHandle handle, const std::string& name, const std::string& group = "General") = 0;
+        virtual ResourceHandle LoadTexture(ResourceHandle handle, const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB) = 0;
 
         virtual ResourceHandle GetMesh(const std::string& name, const std::string& group = "General") const = 0;
         virtual ResourceHandle GetTexture(const std::string& name, const std::string& group = "General") const = 0;
+        virtual Mesh* GetMesh(ResourceHandle handle) const = 0;
+        virtual Texture* GetTexture(ResourceHandle handle) const = 0;
         virtual bool HasResource(ResourceHandle handle) const = 0;
         virtual void ReleaseResource(ResourceHandle handle) = 0;
 

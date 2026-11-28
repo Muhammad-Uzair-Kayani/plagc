@@ -1,6 +1,6 @@
 #pragma once
-#pragma once
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace plagc
@@ -14,5 +14,11 @@ namespace plagc
 			hash *= 1099511628211ULL;
 		}
 		return hash == 0 ? 1 : hash;
+	}
+
+	// Length-prefix the group to avoid ambiguous delimiter-containing names.
+	inline std::string MakeResourceKey(std::string_view kind, const std::string& name, const std::string& group)
+	{
+		return std::string(kind) + ":" + std::to_string(group.size()) + ":" + group + name;
 	}
 }

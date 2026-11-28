@@ -1,18 +1,21 @@
 #pragma once
 #include <entt/entt.hpp>
 
+#include "AssetManager/SceneHandle.h"
 #include "Contracts/RenderSystem/Light.h"
 #include "Contracts/RenderSystem/ResourceManager.h"
 #include "Contracts/RenderSystem/MaterialSystem.h"
 
 namespace plagc
 {
-	// 4. Renderable Mesh Instance (OgreRenderBridge owns the live SceneItemHandle)
+	// 4. Renderable Mesh Instance (renderer owns the actual object)
 	struct ItemComponent
 	{
 		ResourceHandle Mesh = InvalidResource;
 		bool CastShadows = true;
 		bool Visible = true;
+		SceneNodeHandle Node = InvalidSceneNode;
+		SceneItemHandle Item = InvalidSceneItem;
 	};
 
 	// 5. Surface Material (Textures & PBR properties live inside MaterialSystem under this handle)
@@ -21,7 +24,7 @@ namespace plagc
 		MaterialHandle Material = InvalidMaterial;
 	};
 
-	// 6. Light Emitter (OgreRenderBridge owns the live Light* pointer)
+	// 6. Light Emitter (renderer owns the actual object)
 	struct LightComponent
 	{
 		LightType Type = LightType::Point;
@@ -38,9 +41,10 @@ namespace plagc
 		float SpotInnerAngleDegrees = 30.0f;
 		float SpotOuterAngleDegrees = 40.0f;
 		float SpotFalloff = 1.0f;
+		SceneLightHandle Handle = InvalidSceneLight;
 	};
 
-	// 7. Camera Viewpoint (OgreRenderBridge owns the live Camera* pointer)
+	// 7. Camera Viewpoint (renderer owns the actual object)
 	enum class CameraType
 	{
 		Orthographic,
@@ -61,5 +65,6 @@ namespace plagc
 
 		int RenderOrder = 0;
 		bool IsPrimary = true;
+		SceneCameraHandle Handle = InvalidSceneCamera;
 	};
 }

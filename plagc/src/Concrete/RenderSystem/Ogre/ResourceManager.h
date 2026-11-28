@@ -1,10 +1,10 @@
 #pragma once
 #include "Contracts/RenderSystem/ResourceManager.h"
 
-#include <OgreMesh2.h>
 
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace Ogre
 {
@@ -24,17 +24,16 @@ namespace plagc
 
         void AddResourceLocation(const std::string& path, const std::string& group = "General", bool recursive = false) override;
 
-        ResourceHandle LoadMesh(const std::string& name, const std::string& group = "General") override;
-        ResourceHandle LoadTexture(const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB) override;
+        ResourceHandle LoadMesh(ResourceHandle handle, const std::string& name, const std::string& group = "General") override;
+        ResourceHandle LoadTexture(ResourceHandle handle, const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB) override;
 
         ResourceHandle GetMesh(const std::string& name, const std::string& group = "General") const override;
         ResourceHandle GetTexture(const std::string& name, const std::string& group = "General") const override;
         bool HasResource(ResourceHandle handle) const override;
         void ReleaseResource(ResourceHandle handle) override;
 
-        // Backend-only access for OgreSceneManager and other Ogre implementations.
-        Ogre::MeshPtr GetOgreMesh(ResourceHandle handle) const;
-        Ogre::TextureGpu* GetOgreTexture(ResourceHandle handle) const;
+        Mesh* GetMesh(ResourceHandle handle) const override;
+        Texture* GetTexture(ResourceHandle handle) const override;
 
     private:
         OgreResourceManager();
@@ -47,8 +46,8 @@ namespace plagc
             std::string Name;
             std::string Group;
             TextureUsage Usage = TextureUsage::ColorSRGB;
-            Ogre::MeshPtr Mesh;
-            Ogre::TextureGpu* Texture = nullptr;
+            Owner<Mesh> MeshObject;
+            Owner<Texture> TextureObject;
         };
 
         static std::string MakeKey(const std::string& name, const std::string& group);
@@ -60,6 +59,7 @@ namespace plagc
         std::unordered_map<ResourceHandle, ResourceRecord> m_Resources;
         std::unordered_map<std::string, ResourceHandle> m_MeshesByName;
         std::unordered_map<std::string, ResourceHandle> m_TexturesByName;
-        ResourceHandle m_NextHandle = 1;
+        // Native texture aliases can survive logical release.
+        std::unordered_map<std::string, std::pair<std::string, TextureUsage>> m_TextureAliases;
     };
 }

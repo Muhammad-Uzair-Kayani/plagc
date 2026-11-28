@@ -1,10 +1,15 @@
 #include "pch.h"
 #include "OgreRenderer.h"
+#include "CommandSystem/CommandAllocator.h"
 #include "Concrete/RenderSystem/Ogre/SceneManager.h"
 #include "Concrete/RenderSystem/Ogre/Camera.h"
 #include "Concrete/RenderSystem/Ogre/MaterialSystem.h"
 #include "Core/Config.h"
 #include "Core/Core.h"
+#include "CommandSystem/Command.h"
+#include "Contracts/RenderSystem/ResourceManager.h"
+#include <memory>
+#include <algorithm>
 
 #include <Ogre.h>
 #include <OgreAbiUtils.h>
@@ -29,7 +34,7 @@
 
 namespace plagc
 {
-    OgreRenderer::OgreRenderer(Window* window)
+	OgreRenderer::OgreRenderer(Window* window, RenderFrame* frame) : p_RenderFrame(frame)
     {
         if (!window) throw std::invalid_argument("Window is required to create OgreRenderer");
         if (Ogre::Root::getSingletonPtr()) throw std::runtime_error("An Ogre Root already exists");
@@ -55,6 +60,8 @@ namespace plagc
             m_Root->setRenderSystem(renderSystem);
             m_Root->initialise(false);
             InitWindow(window);
+            // Initialize the singleton on the renderer-owning thread.
+            (void)ResourceManager::Get();
 
             m_Compositor = m_Root->getCompositorManager2();
             if (!m_Compositor) throw std::runtime_error("Ogre CompositorManager2 is unavailable");
@@ -154,6 +161,70 @@ namespace plagc
             settings.PointResolution, settings.PssmLambda, settings.SplitPadding, settings.SplitBlend, settings.SplitFade);
     }
 
+    void OgreRenderer::InitializeMaterialSystem(const std::string& hlmsPath)
+    {
+        if (!m_Root) throw std::logic_error("Renderer is not initialized");
+        if (m_MaterialSystem) throw std::logic_error("Material system is already initialized");
+        if (m_ActiveScene) throw std::logic_error("Clear the external scene before initializing materials");
+        m_MaterialSystem = CreateMaterialSystem(hlmsPath);
+    }
+
+    MaterialSystem& OgreRenderer::GetMaterialSystem()
+    {
+        if (!m_MaterialSystem) throw std::logic_error("Render material system is not initialized");
+        return *m_MaterialSystem;
+    }
+
+    void OgreRenderer::CreateScene(SceneHandle handle, const std::string& name, std::size_t workerThreads)
+    {
+        if (name.empty() || handle == InvalidScene || handle != MakeSceneHandle(name))
+            throw std::invalid_argument("Invalid scene name or handle");
+        auto it = std::find_if(m_Scenes.begin(), m_Scenes.end(), [handle](const SceneRecord& record) { return record.Handle == handle; });
+        if (it != m_Scenes.end())
+        {
+            if (it->Name != name) throw std::runtime_error("Scene handle collision");
+            throw std::runtime_error("Scene already exists: " + name);
+        }
+        auto scene = CreateSceneManager(name, GetMaterialSystem(), workerThreads);
+        m_Scenes.push_back(SceneRecord{handle, name, std::move(scene)});
+    }
+
+    SceneManager& OgreRenderer::GetSceneManager(SceneHandle handle)
+    {
+        auto it = std::find_if(m_Scenes.begin(), m_Scenes.end(), [handle](const SceneRecord& record) { return record.Handle == handle; });
+        if (it == m_Scenes.end()) throw std::invalid_argument("Unknown scene handle");
+        return *it->Manager;
+    }
+
+    void OgreRenderer::DestroyScene(SceneHandle handle)
+    {
+        auto it = std::find_if(m_Scenes.begin(), m_Scenes.end(), [handle](const SceneRecord& record) { return record.Handle == handle; });
+        if (it == m_Scenes.end()) throw std::invalid_argument("Unknown scene handle");
+        if (m_ActiveSceneHandle == handle) ClearScene();
+        m_Scenes.erase(it);
+    }
+
+    void OgreRenderer::SetActiveScene(SceneHandle handle)
+    {
+        (void)GetSceneManager(handle);
+        if (m_ActiveSceneHandle == handle) return;
+        ClearScene();
+        m_ActiveSceneHandle = handle;
+    }
+
+    void OgreRenderer::SetActiveScene(SceneHandle handle, const std::string& cameraName, const WorkspaceConfig& config)
+    {
+        auto& scene = GetSceneManager(handle);
+        Camera* camera = scene.GetCamera(cameraName);
+        if (!camera) throw std::invalid_argument("Unknown camera: " + cameraName);
+        SetScene(scene, *camera, config);
+    }
+
+    void OgreRenderer::SetScene(const std::string& cameraName, const WorkspaceConfig& config)
+    {
+        SetActiveScene(m_ActiveSceneHandle, cameraName, config);
+    }
+
     void OgreRenderer::SetScene(SceneManager& scene, Camera& camera)
     {
         SetScene(scene, camera, WorkspaceConfig{});
@@ -161,6 +232,10 @@ namespace plagc
 
     void OgreRenderer::SetScene(SceneManager& scene, Camera& camera, const WorkspaceConfig& config)
     {
+        auto it = std::find_if(m_Scenes.begin(), m_Scenes.end(), [&scene](const SceneRecord& record) { return record.Manager.get() == &scene; });
+        if (m_MaterialSystem && it == m_Scenes.end())
+            throw std::invalid_argument("Use a renderer-owned scene with the render context");
+        const SceneHandle handle = it == m_Scenes.end() ? InvalidScene : it->Handle;
         auto* ogreScene = dynamic_cast<OgreSceneManager*>(&scene);
         auto* ogreCamera = dynamic_cast<OgreCamera*>(&camera);
         if (!ogreScene || !ogreCamera) throw std::invalid_argument("OgreRenderer requires Ogre scene and camera implementations");
@@ -213,6 +288,10 @@ namespace plagc
         CORE_INFO("Shadow debug: replacing previous workspace");
         ClearScene();
         m_Workspace = newWorkspace;
+        m_ActiveScene = ogreScene;
+        m_ActiveSceneHandle = handle;
+        m_ActiveCamera = nativeCamera;
+        ogreScene->m_ActiveRenderer = this;
         m_WorkspaceDefinition = shadows ? workspaceName : "";
         m_ShadowNodeDefinition = shadowName;
     }
@@ -221,6 +300,10 @@ namespace plagc
     {
         if (m_Workspace && m_Compositor) m_Compositor->removeWorkspace(m_Workspace);
         m_Workspace = nullptr;
+        if (m_ActiveScene) m_ActiveScene->m_ActiveRenderer = nullptr;
+        m_ActiveScene = nullptr;
+        m_ActiveSceneHandle = InvalidScene;
+        m_ActiveCamera = nullptr;
         if (m_Compositor && !m_WorkspaceDefinition.empty())
             m_Compositor->removeWorkspaceDefinition(Ogre::IdString(m_WorkspaceDefinition));
         if (m_Compositor && !m_WorkspaceDefinition.empty() &&
@@ -237,8 +320,23 @@ namespace plagc
         if (m_RenderWindow) m_RenderWindow->windowMovedOrResized();
     }
 
+    void OgreRenderer::ExecuteCommands()
+    {
+        RenderContext context(*this);
+        Command* command = nullptr;
+        while (p_RenderFrame->PopCommand(command))
+        {
+            auto deleter = [](Command* ptr) noexcept { CommandAllocator::Get().DeAllocate(ptr); };
+            std::unique_ptr<Command, decltype(deleter)> guard(command, deleter);
+            try { command->Execute(context); }
+            catch (const std::exception& e) { CORE_ERROR("Render command failed: {}", e.what()); }
+            catch (...) { CORE_ERROR("Render command failed with an unknown exception"); }
+        }
+    }
+
     void OgreRenderer::OnUpdate()
     {
+        ExecuteCommands();
         if (!m_Workspace) return;
         if (!m_Workspace->isValid()) throw std::runtime_error("Cannot update an invalid Ogre workspace");
         if (!m_Root->renderOneFrame()) throw std::runtime_error("Ogre renderOneFrame failed");
@@ -252,7 +350,14 @@ namespace plagc
     void OgreRenderer::Shutdown()
     {
         if (!m_Root) return;
+        // No producers may be active during backend shutdown. Do not execute
+        // discarded commands during teardown.
+        Command* command = nullptr;
+        while (p_RenderFrame->PopCommand(command)) CommandAllocator::Get().DeAllocate(command);
         ClearScene();
+        m_Scenes.clear();
+        m_MaterialSystem.reset();
+        ResourceManager::Shutdown();
         if (m_RenderWindow)
         {
             m_Root->getRenderSystem()->destroyRenderWindow(m_RenderWindow);

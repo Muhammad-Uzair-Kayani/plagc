@@ -1,5 +1,8 @@
 #include "pch.h"
 #include "ResourceManager.h"
+#include "Mesh.h"
+#include "Texture.h"
+#include "AssetManager/AssetHandle.h"
 
 #include <OgreRoot.h>
 #include <OgreRenderSystem.h>
@@ -36,7 +39,7 @@ namespace plagc
 
     std::string OgreResourceManager::MakeKey(const std::string& name, const std::string& group)
     {
-        return group + '\n' + name;
+        return MakeResourceKey("", name, group);
     }
 
     void OgreResourceManager::AddResourceLocation(const std::string& path, const std::string& group, bool recursive)
@@ -62,11 +65,13 @@ namespace plagc
             m_GroupManager->initialiseResourceGroup(group, false);
     }
 
-    ResourceHandle OgreResourceManager::LoadMesh(const std::string& name, const std::string& group)
+    ResourceHandle OgreResourceManager::LoadMesh(ResourceHandle handle, const std::string& name, const std::string& group)
     {
         if (name.empty()) throw std::invalid_argument("Mesh name cannot be empty");
+        if (handle != MakeAssetHandle(MakeResourceKey("Mesh", name, group))) throw std::invalid_argument("Invalid resource identity");
         const std::string key = MakeKey(name, group);
         if (const ResourceHandle existing = GetMesh(name, group)) return existing;
+        if (m_Resources.contains(handle)) throw std::runtime_error("Resource handle collision");
 
         PrepareGroup(group);
         if (!m_GroupManager->resourceExists(group, name))
@@ -75,17 +80,16 @@ namespace plagc
         Ogre::MeshPtr mesh = Ogre::MeshManager::getSingleton().load(name, group);
         if (!mesh) throw std::runtime_error("Failed to load mesh: " + name);
 
-        const ResourceHandle handle = m_NextHandle;
-        m_Resources.emplace(handle, ResourceRecord{ Kind::Mesh, name, group, TextureUsage::Linear, mesh, nullptr });
+        m_Resources.emplace(handle, ResourceRecord{ Kind::Mesh, name, group, TextureUsage::Linear, MakeUnique<OgreMesh>(name, mesh), nullptr });
         try { m_MeshesByName.emplace(key, handle); }
         catch (...) { m_Resources.erase(handle); throw; }
-        ++m_NextHandle;
         return handle;
     }
 
-    ResourceHandle OgreResourceManager::LoadTexture(const std::string& name, const std::string& group, TextureUsage usage)
+    ResourceHandle OgreResourceManager::LoadTexture(ResourceHandle handle, const std::string& name, const std::string& group, TextureUsage usage)
     {
         if (name.empty()) throw std::invalid_argument("Texture name cannot be empty");
+        if (handle != MakeAssetHandle(MakeResourceKey("Tex", name, group))) throw std::invalid_argument("Invalid resource identity");
         const std::string key = MakeKey(name, group);
         if (const ResourceHandle existing = GetTexture(name, group))
         {
@@ -94,11 +98,11 @@ namespace plagc
             return existing;
         }
 
-        // Ogre texture aliases are global. Keep names unambiguous across groups.
-        for (const auto& [handle, record] : m_Resources)
+        if (m_Resources.contains(handle)) throw std::runtime_error("Resource handle collision");
+        if (auto it = m_TextureAliases.find(name); it != m_TextureAliases.end())
         {
-            if (record.Type == Kind::Texture && record.Name == name && record.Group != group)
-                throw std::runtime_error("Texture name already used in another group: " + name);
+            if (it->second.first != group || it->second.second != usage)
+                throw std::runtime_error("Texture alias already associated with another group or usage: " + name);
         }
 
         PrepareGroup(group);
@@ -110,6 +114,8 @@ namespace plagc
         if (usage == TextureUsage::ColorSRGB) flags |= Ogre::TextureFlags::PrefersLoadingFromFileAsSRGB;
         if (usage == TextureUsage::Normal) filters |= Ogre::TextureFilter::TypePrepareForNormalMapping;
 
+        // Retain the alias association even if residency fails or the logical handle is released.
+        m_TextureAliases.try_emplace(name, group, usage);
         Ogre::TextureGpu* texture = m_TextureManager->createOrRetrieveTexture(
             name, Ogre::GpuPageOutStrategy::Discard, flags, Ogre::TextureTypes::Type2D, group, filters);
         if (!texture) throw std::runtime_error("Failed to create texture: " + name);
@@ -118,11 +124,9 @@ namespace plagc
         texture->waitForData();
         if (!texture->isDataReady()) throw std::runtime_error("Texture data is not ready: " + name);
 
-        const ResourceHandle handle = m_NextHandle;
-        m_Resources.emplace(handle, ResourceRecord{ Kind::Texture, name, group, usage, Ogre::MeshPtr(), texture });
+        m_Resources.emplace(handle, ResourceRecord{ Kind::Texture, name, group, usage, nullptr, MakeUnique<OgreTexture>(name, texture) });
         try { m_TexturesByName.emplace(key, handle); }
         catch (...) { m_Resources.erase(handle); throw; }
-        ++m_NextHandle;
         return handle;
     }
 
@@ -151,14 +155,16 @@ namespace plagc
         return it->second;
     }
 
-    Ogre::MeshPtr OgreResourceManager::GetOgreMesh(ResourceHandle handle) const
+    Mesh* OgreResourceManager::GetMesh(ResourceHandle handle) const
     {
-        return Require(handle, Kind::Mesh).Mesh;
+        auto it = m_Resources.find(handle);
+        return it == m_Resources.end() ? nullptr : it->second.MeshObject.get();
     }
 
-    Ogre::TextureGpu* OgreResourceManager::GetOgreTexture(ResourceHandle handle) const
+    Texture* OgreResourceManager::GetTexture(ResourceHandle handle) const
     {
-        return Require(handle, Kind::Texture).Texture;
+        auto it = m_Resources.find(handle);
+        return it == m_Resources.end() ? nullptr : it->second.TextureObject.get();
     }
 
     void OgreResourceManager::ReleaseResource(ResourceHandle handle)

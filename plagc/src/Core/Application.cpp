@@ -1,19 +1,24 @@
 #include "pch.h"
 #include "Application.h"
 #include "Config.h"
+#include "AssetManager/ResourceFactory.h"
+#include "AssetManager/SceneFactory.h"
+#include "CommandSystem/CommandAllocator.h"
+
 
 namespace plagc
 {
 
 	Application::Application()
 	{
-		Initialize();
+		try { Initialize(); }
+		catch (...) { Shutdown(); throw; }
 	}
 
 
 	Application::~Application() noexcept
 	{
-
+		Shutdown();
 	}
 
 	void Application::Initialize()
@@ -30,18 +35,33 @@ namespace plagc
 		m_Window = windowBuilder.Width(1280).Height(720).Name("plagc").Vsync(false).FullScreen(false).CallBack(
 			std::bind(&EventBus::PushEvent, m_EventBus.get(), std::placeholders::_1)
 		).Build();
-		
+
+		CommandAllocator::Initialize();
 
 		RendererBuilder rendererBuilder;
-		m_Renderer = rendererBuilder.WindowHandle(m_Window.get()).Build();
+		m_Renderer = rendererBuilder.WindowHandle(m_Window.get())
+			.ReadIndex(&m_PingPongBuffer.GetReadIndex())
+			.Build();
+
+		ResourceFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		SceneFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 
 	}
 
 	void Application::Shutdown()
 	{
-		CORE_TRACE("Shutting Down Application");
+		if (m_Shutdown) return;
 		m_Running = false;
+		// External producers must already be stopped; never join from an EventBus callback.
 		m_JobSystem.ShutDown(true);
+		// Renderer discards queued commands and destroys scenes, materials and resources.
+		m_Renderer.reset();
+		m_World.Shutdown();
+		SceneFactory::Get().Shutdown();
+		ResourceFactory::Get().Shutdown();
+		CommandAllocator::Shutdown();
+		m_Shutdown = true;
+		CORE_TRACE("Shutting Down Application");
 	}
 
 	void Application::OnUpdate()
@@ -62,7 +82,7 @@ namespace plagc
 		}
 		else if (e.GetType() == EventType::WindowClosed)
 		{
-			Shutdown();
+			m_Running = false;
 		}
 
 		return true;
@@ -73,12 +93,25 @@ namespace plagc
 	void Application::Run()
 	{
 		CORE_DEBUG("RUNNING APPLICATION");
-		while (m_Running)
+		try
 		{
-			OnUpdate();
-			m_Window->OnUpdate();
-			m_EventBus->OnUpdate();
-			m_Renderer->OnUpdate();
+			while (m_Running)
+			{
+				OnUpdate();
+				m_Window->OnUpdate();
+				m_EventBus->OnUpdate();
+				if (m_Running)
+				{
+					m_World.OnUpdate();
+					m_Renderer->OnUpdate();
+				}
+			}
 		}
+		catch (...)
+		{
+			Shutdown();
+			throw;
+		}
+		Shutdown();
 	}
 }

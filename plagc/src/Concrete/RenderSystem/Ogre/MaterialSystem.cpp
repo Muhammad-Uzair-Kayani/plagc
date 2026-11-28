@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "MaterialSystem.h"
+#include "Material.h"
+#include "AssetManager/AssetHandle.h"
 
 #include <OgreRoot.h>
 #include <OgreRenderSystem.h>
@@ -138,13 +140,15 @@ namespace plagc
 		return it->second;
 	}
 
-	MaterialHandle OgreMaterialSystem::RegisterMaterial(MaterialType type, const std::string& name)
+	MaterialHandle OgreMaterialSystem::RegisterMaterial(MaterialHandle handle, MaterialType type, const std::string& name)
 	{
 		if (name.empty())
 			throw std::invalid_argument("Material name cannot be empty");
 		if (m_MaterialsByName.contains(name))
 			throw std::runtime_error("Material already registered: " + name);
 
+		if (handle != MakeAssetHandle(name)) throw std::invalid_argument("Invalid material identity");
+		if (m_Materials.contains(handle)) throw std::runtime_error("Material handle collision");
 		const Ogre::IdString id(name);
 		if (m_HlmsPbs->getDatablock(id) || m_HlmsUnlit->getDatablock(id))
 			throw std::runtime_error("Ogre material name already exists: " + name);
@@ -176,8 +180,7 @@ namespace plagc
 				pbs.setMetalness(0.0f);
 			}
 
-			const MaterialHandle handle = m_NextHandle;
-			m_Materials.emplace(handle, MaterialRecord{ type, name, datablock });
+			m_Materials.emplace(handle, MaterialRecord{ type, name, MakeUnique<OgreMaterial>(type, datablock), datablock });
 			try
 			{
 				m_MaterialsByName.emplace(name, handle);
@@ -188,7 +191,6 @@ namespace plagc
 				throw;
 			}
 
-			++m_NextHandle;
 			CORE_INFO("Material registered: {}", name);
 			return handle;
 		}
@@ -219,91 +221,9 @@ namespace plagc
 		CORE_INFO("Material destroyed: {}", name);
 	}
 
-	Ogre::HlmsDatablock* OgreMaterialSystem::GetOgreDatablock(MaterialHandle handle) const
-	{
-		return Require(handle).Datablock;
-	}
-
-	void OgreMaterialSystem::SetColor(MaterialHandle handle, const MaterialColor& color)
-	{
-		MaterialRecord& material = Require(handle);
-		switch (material.Type)
-		{
-		case MaterialType::Unlit:
-		{
-			auto& unlit = dynamic_cast<Ogre::HlmsUnlitDatablock&>(*material.Datablock);
-			unlit.setUseColour(true);
-			unlit.setColour(Ogre::ColourValue(color.R, color.G, color.B, color.A));
-			break;
-		}
-		case MaterialType::PBS:
-		{
-			auto& pbs = dynamic_cast<Ogre::HlmsPbsDatablock&>(*material.Datablock);
-			pbs.setDiffuse(Ogre::Vector3(color.R, color.G, color.B));
-			break;
-		}
-		default:
-			throw std::invalid_argument("Unsupported material type");
-		}
-	}
-
-	void OgreMaterialSystem::SetRoughness(MaterialHandle handle, float roughness)
-	{
-		MaterialRecord& material = Require(handle);
-		if (material.Type != MaterialType::PBS)
-			throw std::runtime_error("Roughness is supported only for PBS");
-		if (roughness <= 0.0f || roughness > 1.0f)
-			throw std::invalid_argument("Roughness must be in (0, 1]");
-
-		auto& pbs = dynamic_cast<Ogre::HlmsPbsDatablock&>(*material.Datablock);
-		pbs.setRoughness(roughness);
-	}
-
-	void OgreMaterialSystem::SetMetalness(MaterialHandle handle, float metalness)
-	{
-		MaterialRecord& material = Require(handle);
-		if (material.Type != MaterialType::PBS)
-			throw std::runtime_error("Metalness is supported only for PBS");
-		if (metalness < 0.0f || metalness > 1.0f)
-			throw std::invalid_argument("Metalness must be in [0, 1]");
-
-		auto& pbs = dynamic_cast<Ogre::HlmsPbsDatablock&>(*material.Datablock);
-		pbs.setMetalness(metalness);
-	}
-
-    void OgreMaterialSystem::SetReceiveShadows(MaterialHandle material, bool enabled)
+    Material* OgreMaterialSystem::GetMaterial(MaterialHandle handle) const
     {
-        MaterialRecord& record = Require(material);
-        if (record.Type != MaterialType::PBS)
-            throw std::runtime_error("ReceiveShadows is supported only for PBS materials");
-        static_cast<Ogre::HlmsPbsDatablock*>(record.Datablock)->setReceiveShadows(enabled);
+        auto it = m_Materials.find(handle);
+        return it == m_Materials.end() ? nullptr : it->second.Wrapper.get();
     }
-
-	void OgreMaterialSystem::SetTexture(MaterialHandle handle, MaterialTexture slot, const std::string& filename)
-	{
-		MaterialRecord& material = Require(handle);
-		if (material.Type == MaterialType::Unlit)
-		{
-			if (slot != MaterialTexture::BaseColor)
-				throw std::runtime_error("Unsupported Unlit texture slot");
-
-			auto& unlit = dynamic_cast<Ogre::HlmsUnlitDatablock&>(*material.Datablock);
-			unlit.setTexture(0, Ogre::String(filename));
-			return;
-		}
-		if (material.Type != MaterialType::PBS)
-			throw std::invalid_argument("Unsupported material type");
-
-		auto& pbs = dynamic_cast<Ogre::HlmsPbsDatablock&>(*material.Datablock);
-		Ogre::PbsTextureTypes ogreSlot;
-		switch (slot)
-		{
-		case MaterialTexture::BaseColor: ogreSlot = Ogre::PBSM_DIFFUSE; break;
-		case MaterialTexture::Normal:    ogreSlot = Ogre::PBSM_NORMAL; break;
-		case MaterialTexture::Roughness: ogreSlot = Ogre::PBSM_ROUGHNESS; break;
-		case MaterialTexture::Metalness: ogreSlot = Ogre::PBSM_METALLIC; break;
-		default: throw std::invalid_argument("Unsupported texture slot");
-		}
-		pbs.setTexture(ogreSlot, Ogre::String(filename));
-	}
 }

@@ -21,6 +21,7 @@ namespace plagc
 		~OgreMaterialSystem() override;
 
 		MaterialHandle RegisterMaterial(
+			MaterialHandle handle,
 			MaterialType type,
 			const std::string& name
 		) override;
@@ -33,43 +34,17 @@ namespace plagc
 			MaterialHandle material
 		) override;
 
-		void SetColor(
-			MaterialHandle material,
-			const MaterialColor& color
-		) override;
+        Material* GetMaterial(MaterialHandle handle) const override;
 
-		void SetRoughness(
-			MaterialHandle material,
-			float roughness
-		) override;
-
-		void SetMetalness(
-			MaterialHandle material,
-			float metalness
-		) override;
-
-		void SetReceiveShadows(MaterialHandle material, bool enabled) override;
-
-		void SetTexture(
-			MaterialHandle material,
-			MaterialTexture slot,
-			const std::string& filename
-		) override;
-
-		// Backend-only: Renderer coordinates shadow settings with its workspace.
-		void ApplyShadowSettings(const ShadowSettings& settings);
-
-		// Backend-only: used later by OgreSceneManager
-		// when assigning a material to an Ogre::SubItem.
-		Ogre::HlmsDatablock* GetOgreDatablock(
-			MaterialHandle material
-		) const;
+        // Backend-only: Renderer coordinates shadow settings with its workspace.
+        void ApplyShadowSettings(const ShadowSettings& settings);
 
 	private:
 		struct MaterialRecord
 		{
 			MaterialType Type;
 			std::string Name;
+            Owner<Material> Wrapper;
 			Ogre::HlmsDatablock* Datablock = nullptr;
 		};
 
@@ -96,6 +71,5 @@ namespace plagc
 			MaterialHandle
 		> m_MaterialsByName;
 
-		MaterialHandle m_NextHandle = 1;
 	};
 }

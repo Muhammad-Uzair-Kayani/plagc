@@ -1,33 +1,51 @@
 #pragma once
-#include "ECS/ResourceComponents.h"
-#include "ECS/World.h"
 
+#include "Contracts/RenderSystem/ResourceManager.h"
+#include "Contracts/RenderSystem/MaterialSystem.h"
+#include "PingPong/RenderFrame.h"
+#include "CommandSystem/CommandAllocator.h"
+#include "AssetState.h"
+
+#include <mutex>
 #include <string>
-#include <unordered_set>
+#include <unordered_map>
+#include <optional>
 
 namespace plagc
 {
 	class ResourceFactory
 	{
 	public:
-		explicit ResourceFactory(RenderFrameBuffer& writeFrame);
+		
 		~ResourceFactory() = default;
 
 		ResourceFactory(const ResourceFactory&) = delete;
 		ResourceFactory& operator=(const ResourceFactory&) = delete;
 
-		// Rebind to the active write buffer after PingPongBuffer swaps
-		void SetWriteFrame(RenderFrameBuffer& writeFrame) { m_WriteFrame = &writeFrame; }
+		void Initialize(RenderFrame& writeFrame);
+		void Shutdown() noexcept;
+		static ResourceFactory& Get();
+
+		// Rebind only at the synchronized frame boundary, with no active producers.
+		void SetWriteFrame(RenderFrame& writeFrame) { m_WriteFrame = &writeFrame; }
+
+		void InitializeMaterialSystem(const std::string& hlmsPath);
 
 		// --- 1. Low-Level Asset Creation ---
 		void AddResourceLocation(const std::string& path, const std::string& group = "General", bool recursive = false);
 
 		ResourceHandle CreateMesh(const std::string& name, const std::string& group = "General");
 		ResourceHandle CreateTexture(const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB);
-
 		MaterialHandle CreateMaterial(MaterialType type, const std::string& name);
+
+		void ReleaseResource(ResourceHandle resource);
+		void DestroyMaterial(MaterialHandle material);
+		AssetState GetResourceState(ResourceHandle resource) const;
+		AssetState GetMaterialState(MaterialHandle material) const;
+
 		void SetMaterialColor(MaterialHandle material, const MaterialColor& color);
 		void SetMaterialTexture(MaterialHandle material, MaterialTexture slot, const std::string& filename);
+        void SetMaterialTexture(MaterialHandle material, MaterialTexture slot, ResourceHandle texture);
 		void SetMaterialRoughness(MaterialHandle material, float roughness);
 		void SetMaterialMetalness(MaterialHandle material, float metalness);
 		void SetMaterialReceiveShadows(MaterialHandle material, bool enabled);
@@ -44,43 +62,29 @@ namespace plagc
 
 		MaterialHandle CreateUnlitMaterial(const std::string& name, const MaterialColor& color);
 
-		// --- 3. Entity Prefab Builders ---
-		Entity CreateMeshEntity(
-			World& world,
-			const std::string& entityName,
-			ResourceHandle mesh,
-			MaterialHandle material,
-			bool castShadows = true
-		);
-
-		Entity CreatePointLightEntity(
-			World& world,
-			const std::string& entityName,
-			const LightColor& color = { 1.0f, 1.0f, 1.0f },
-			float power = 1.0f,
-			float range = 50.0f
-		);
-
-		Entity CreateDirectionalLightEntity(
-			World& world,
-			const std::string& entityName,
-			const LightColor& color = { 1.0f, 1.0f, 1.0f },
-			float power = 3.0f
-		);
-
-		Entity CreateCameraEntity(
-			World& world,
-			const std::string& entityName,
-			float fovYDegrees = 60.0f,
-			float nearClip = 0.1f,
-			float farClip = 1000.0f,
-			bool isPrimary = true
-		);
-
 	private:
 
-		RenderFrameBuffer* m_WriteFrame = nullptr;
-		std::unordered_set<ResourceHandle> m_RequestedResources;
-		std::unordered_set<MaterialHandle> m_CreatedMaterials;
+		explicit ResourceFactory() = default;
+
+		template<typename T, typename... Args>
+		void SubmitCommand(Args&&... args);
+
+		RenderFrame* m_WriteFrame = nullptr;
+		mutable std::mutex m_ResourceMutex;
+		mutable std::mutex m_MaterialMutex;
+		struct ResourceRequest
+		{
+			std::string Key;
+			std::optional<TextureUsage> Usage;
+			AssetStateRef State;
+		};
+		struct MaterialRequest
+		{
+			std::string Name;
+			MaterialType Type;
+			AssetStateRef State;
+		};
+		std::unordered_map<ResourceHandle, ResourceRequest> m_RequestedResources;
+		std::unordered_map<MaterialHandle, MaterialRequest> m_CreatedMaterials;
 	};
 }

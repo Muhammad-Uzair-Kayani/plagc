@@ -8,6 +8,8 @@
 #include "Contracts/RenderSystem/Renderer.h"
 #include "Contracts/RenderSystem/MaterialSystem.h"
 #include "Contracts/RenderSystem/SceneManager.h"
+#include "PingPong/PingPongBuffer.h"
+#include "ECS/World.h"
 
 #include <vector>
 
@@ -28,13 +30,14 @@ namespace plagc
 	private:
 
 		void Initialize();
-		void Shutdown();
 
 		virtual void OnUpdate();
 
 
 	protected:
 
+		// Stop producers and shut down application-owned systems.
+		void Shutdown();
 		Owner<EventBus> m_EventBus;
 
 	private:
@@ -43,19 +46,19 @@ namespace plagc
 		SubscriptionHandler<WindowClosedEvent> m_WindowClosedHandle;
 		Owner<Window> m_Window;
 		
-	protected:
-
+		PingPongBuffer m_PingPongBuffer;
 		Owner<Renderer> m_Renderer;
 
-		JobSystem m_JobSystem;
+	protected:
 
-		Owner<MaterialSystem> m_MaterialSystem;
-		std::vector<Owner<SceneManager>> m_Scenes;
+		JobSystem m_JobSystem;
+		World m_World;
 
 
 	private:
 
 		bool m_Running = true;
+		bool m_Shutdown = false;
 
 	};
 

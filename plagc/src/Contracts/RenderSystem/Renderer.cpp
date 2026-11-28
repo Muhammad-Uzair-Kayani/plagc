@@ -12,7 +12,7 @@ namespace plagc
         switch (GET_RENDERER())
         {
         case RenderSystem::Ogre_Next:
-            return Owner<Renderer>(new OgreRenderer(r_Window));
+            return Owner<Renderer>(new OgreRenderer(r_Window, r_RenderFrame));
         case RenderSystem::plagc:
         default:
             throw std::runtime_error("Rendering backend not supported yet");
@@ -22,6 +22,7 @@ namespace plagc
     Owner<Renderer> RendererBuilder::Build()
     {
         if (!r_Window) throw std::invalid_argument("Window pointer is required to create Renderer");
+        if (!r_RenderFrame) throw std::invalid_argument("Render Frame pointer is required to create Renderer");
         return BuildRenderer();
     }
 }

@@ -1,50 +1,62 @@
 #pragma once
+#include "Components.h"
 #include <entt/entt.hpp>
+#include <stdexcept>
+#include <type_traits>
 #include <utility>
 
 namespace plagc
 {
+	class World;
 	class Entity
 	{
 	public:
 		Entity() = default;
-		Entity(entt::entity handle, entt::registry* registry)
-			: m_Handle(handle), m_Registry(registry) {
-		}
 
 		template<typename T, typename... Args>
 		T& AddComponent(Args&&... args)
 		{
+			static_assert(!IsManaged<T>, "Use World to change entity names or hierarchy");
+			RequireValid();
 			return m_Registry->emplace<T>(m_Handle, std::forward<Args>(args)...);
 		}
 
 		template<typename T, typename... Args>
 		T& AddOrReplaceComponent(Args&&... args)
 		{
+			static_assert(!IsManaged<T>, "Use World to change entity names or hierarchy");
+			RequireValid();
 			return m_Registry->emplace_or_replace<T>(m_Handle, std::forward<Args>(args)...);
 		}
 
 		template<typename T>
-		T& GetComponent()
+		decltype(auto) GetComponent()
 		{
-			return m_Registry->get<T>(m_Handle);
+			RequireValid();
+			if constexpr (IsManaged<T>)
+				return std::as_const(*m_Registry).get<T>(m_Handle);
+			else
+				return m_Registry->get<T>(m_Handle);
 		}
 
 		template<typename T>
-		const T& GetComponent() const
+		decltype(auto) GetComponent() const
 		{
-			return m_Registry->get<T>(m_Handle);
+			RequireValid();
+			return std::as_const(*m_Registry).get<T>(m_Handle);
 		}
 
 		template<typename T>
 		bool HasComponent() const
 		{
-			return m_Registry->all_of<T>(m_Handle);
+			return IsValid() && m_Registry->all_of<T>(m_Handle);
 		}
 
 		template<typename T>
 		void RemoveComponent()
 		{
+			static_assert(!IsManaged<T>, "Use World to change entity names or hierarchy");
+			RequireValid();
 			m_Registry->remove<T>(m_Handle);
 		}
 
@@ -67,6 +79,19 @@ namespace plagc
 		}
 
 	private:
+		friend class World;
+		Entity(entt::entity handle, entt::registry* registry)
+			: m_Handle(handle), m_Registry(registry) {}
+
+		template<typename T>
+		static constexpr bool IsManaged = std::is_same_v<std::remove_cvref_t<T>, NameComponent> ||
+			std::is_same_v<std::remove_cvref_t<T>, ParentComponent>;
+
+		void RequireValid() const
+		{
+			if (!IsValid()) throw std::runtime_error("Invalid entity");
+		}
+
 		entt::entity m_Handle = entt::null;
 		entt::registry* m_Registry = nullptr;
 	};
