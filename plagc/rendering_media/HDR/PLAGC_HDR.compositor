@@ -18,7 +18,8 @@ compositor_node plagc.HDR.Node
         depth hdrDepth
     }
     texture exposure 1 1 PFG_R32_FLOAT depth_pool 0 msaa 1
-    texture exposureHistory 1 1 PFG_R32_FLOAT depth_pool 0 msaa 1
+    // The exposure pass samples the previous frame before this texture is written again.
+    texture exposureHistory 1 1 PFG_R32_FLOAT depth_pool 0 msaa 1 keep_content
     texture bloomA target_width_scaled 0.5 target_height_scaled 0.5 PFG_RGBA16_FLOAT depth_pool 0 msaa 1
     texture bloomB target_width_scaled 0.5 target_height_scaled 0.5 PFG_RGBA16_FLOAT depth_pool 0 msaa 1
     target hdrColor

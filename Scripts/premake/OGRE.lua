@@ -296,9 +296,16 @@ end
 function copyOgreMediaToSandbox()
     local script = path.join(ROOT_DIR, "Scripts/tools/CopyOgreMedia.ps1")
     local from = path.join(OGRE_DIR, "Samples/Media")
+    local fixtures = path.join(PLAGC_RENDER_MEDIA_DIR, "SandboxTests")
+    local legacyFixtures = path.join(ROOT_DIR, "rendering_media/SandboxTests")
+    if not os.isdir(fixtures) and os.isdir(legacyFixtures) then
+        fixtures = legacyFixtures
+    end
     postbuildcommands {
-        'powershell -NoProfile -ExecutionPolicy Bypass -File "' .. script ..
-        '" -SourceRoot "' .. from .. '" -TargetRoot "%{cfg.targetdir}/Media"'
+        'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' .. script ..
+        '" -SourceRoot "' .. from .. '" -TargetRoot "$(TargetDir)Media"' ..
+        ' -RenderingMediaRoot "' .. PLAGC_RENDER_MEDIA_DIR ..
+        '" -SandboxTestMedia "' .. fixtures .. '"'
     }
 end
 

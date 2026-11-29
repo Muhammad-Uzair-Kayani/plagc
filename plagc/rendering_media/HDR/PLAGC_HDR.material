@@ -7,7 +7,6 @@ material plagc/HDR/Exposure
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -39,7 +38,6 @@ material plagc/HDR/Bright
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -70,7 +68,6 @@ material plagc/HDR/BlurH
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -96,7 +93,6 @@ material plagc/HDR/BlurV
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -122,7 +118,6 @@ material plagc/HDR/Tone
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -159,7 +154,6 @@ material plagc/HDR/History
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -184,7 +178,6 @@ material plagc/HDR/SSAO
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -213,7 +206,6 @@ material plagc/HDR/ApplySSAO
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -251,7 +243,6 @@ material plagc/HDR/SSR
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -286,7 +277,6 @@ material plagc/HDR/FXAA
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -312,7 +302,6 @@ material plagc/HDR/Present
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -338,7 +327,6 @@ material plagc/HDR/ResolveDepth
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -363,7 +351,6 @@ material plagc/HDR/DOF
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -396,7 +383,6 @@ material plagc/HDR/Cinematic
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -431,7 +417,6 @@ material plagc/HDR/Motion
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -466,7 +451,6 @@ material plagc/HDR/GeneralBlur
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -492,7 +476,6 @@ material plagc/HDR/PBSSSR
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen
             {
             }
@@ -537,7 +520,6 @@ material plagc/HDR/Copy
             depth_check off
             depth_write off
             cull_hardware none
-            lighting off
             vertex_program_ref plagc/HDR/Fullscreen {}
             fragment_program_ref plagc/HDR/CopyPS {}
             texture_unit
