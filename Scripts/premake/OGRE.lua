@@ -44,6 +44,7 @@ local function loadText(file)
 end
 
 local function saveText(file, contents)
+    if os.isfile(file) and loadText(file) == contents then return end
     os.mkdir(path.getdirectory(file))
     local f = assert(io.open(file, "wb"))
     f:write(contents)
@@ -266,12 +267,15 @@ end
 
 function useOgreHeaders()
     externalincludedirs(ogreIncludes())
-    filter "configurations:Debug"
-        externalincludedirs { path.join(OGRE_GENERATED_DIR, "Debug/include") }
-    filter "configurations:Release"
-        externalincludedirs { path.join(OGRE_GENERATED_DIR, "Release/include") }
-    filter "configurations:Dist"
-        externalincludedirs { path.join(OGRE_GENERATED_DIR, "Dist/include") }
+    local projectDirectory = premake.api.scope.project.location
+    for _, config in ipairs({ "Debug", "Release", "Dist" }) do
+        local directory = path.join(OGRE_GENERATED_DIR, config .. "/include")
+        local header = path.getrelative(projectDirectory, path.join(directory, "OgreBuildSettings.h"))
+        filter ("configurations:" .. config)
+            includedirs { directory }
+            -- MSBuild expands this to the exact config header even when cl.exe runs elsewhere.
+            forceincludes { "$(MSBuildProjectDirectory)/" .. header }
+    end
     filter {}
 end
 
@@ -343,6 +347,23 @@ local function findSpirvReflectSource()
     return sources[1]
 end
 
+-- Ogre 3.0 declares the glslang ABI by hand in this translation unit.
+-- Compile a generated copy against the headers matching shaderc_combined.
+local function prepareVulkanProgram(sourceFile)
+    local source = loadText(sourceFile)
+    local first = source:find("// Inclusion of SPIRV headers", 1, true)
+    local last = first and source:find("}  // namespace glslang", first, true)
+    if not last then
+        if source:find("glslang/SPIRV/GlslangToSpv.h", 1, true) then return sourceFile end
+        error("Could not locate Ogre 3.0's glslang declarations in " .. sourceFile, 0)
+    end
+    local target = path.join(ROOT_DIR, "bin-int/ogre-generated/OgreVulkanProgram.cpp")
+    saveText(target, source:sub(1, first - 1) ..
+        '#include "glslang/SPIRV/GlslangToSpv.h"' ..
+        source:sub(last + #"}  // namespace glslang"))
+    return target
+end
+
 function createOgreProjects()
     if os.host() ~= "windows" then
         error("This Ogre source recipe targets Windows x64 / Vulkan only; GLFW's Linux support remains unchanged.", 0)
@@ -355,6 +376,7 @@ function createOgreProjects()
     checkFile(path.join(THIRD_PARTY_DIR, "rapidjson/include/rapidjson/document.h"), "Missing RapidJSON")
     checkFile(path.join(VULKAN_SDK_DIR, "Include/vulkan/vulkan.h"), "Missing Vulkan SDK")
     checkFile(path.join(VULKAN_SDK_DIR, "Include/shaderc/shaderc.h"), "Missing shaderc headers")
+    checkFile(path.join(VULKAN_SDK_DIR, "Include/glslang/SPIRV/GlslangToSpv.h"), "Missing Vulkan SDK glslang headers")
     checkFile(path.join(VULKAN_SDK_DIR, "Lib/shaderc_combined.lib"), "Missing shaderc_combined")
     for _, config in ipairs({ "Debug", "Release", "Dist" }) do
         createOgreSettings(config)
@@ -402,9 +424,16 @@ function createOgreProjects()
             path.join(OGRE_DIR, "RenderSystems/Vulkan/include/**.h"),
             spirvReflectSource
         }
-        files(selectedCpp(path.join(OGRE_DIR, "RenderSystems/Vulkan/src"), rejectVulkanSource))
+        local vulkanSources = selectedCpp(path.join(OGRE_DIR, "RenderSystems/Vulkan/src"), rejectVulkanSource)
+        for i, source in ipairs(vulkanSources) do
+            if path.getname(source) == "OgreVulkanProgram.cpp" then
+                vulkanSources[i] = prepareVulkanProgram(source)
+            end
+        end
+        files(vulkanSources)
         -- Needed by spirv_reflect.c for its matching header and bundled SPIR-V headers.
         includedirs {
+            path.join(OGRE_DIR, "RenderSystems/Vulkan/src"),
             path.getdirectory(spirvReflectSource),
             path.join(OGRE_DIR, "RenderSystems/Vulkan/include/SPIRV-Reflect"),
             path.join(OGRE_DIR, "RenderSystems/Vulkan/include/SPIRV-Reflect/include")
