@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "AssetManager/AreaLightFactory.h"
 #include "World.h"
 #include "ResourceComponents.h"
 #include "AssetManager/SceneFactory.h"
@@ -243,6 +244,23 @@ namespace plagc
 		catch (...) { DestroyEntity(entity); throw; }
 		return entity;
 	}
+
+    Entity World::CreateAreaLightEntity(const std::string& entityName,const LightColor& color,float power,float range)
+    {
+        if (m_Scene == InvalidScene) throw std::logic_error("Assign a scene to World first");
+        auto entity=CreateEntity(entityName);
+        try {
+            LightComponent light{};
+            light.Type=LightType::Area;
+            light.DiffuseColor=light.SpecularColor=color;
+            light.PowerScale=power;
+            light.Attenuation.Range=range;
+            light.CastShadows=false;
+            auto& component=entity.AddComponent<LightComponent>(light);
+            component.Handle=AreaLightFactory::Get().CreateLight(m_Scene,entityName,color,power,range).AsSceneLight();
+        } catch (...) { DestroyEntity(entity); throw; }
+        return entity;
+    }
 
 	Entity World::CreateDirectionalLightEntity(const std::string& entityName, const LightColor& color, float power)
 	{

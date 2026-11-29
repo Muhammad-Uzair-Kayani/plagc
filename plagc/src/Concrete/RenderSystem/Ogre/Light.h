@@ -21,6 +21,11 @@ namespace plagc
         bool GetCastShadows() const;
         void SetVisible(bool visible);
         bool IsVisible() const;
+        void SetLightMask(std::uint32_t mask);
+        void SetVisibilityFlags(std::uint32_t flags);
+        void SetShadowSettings(const LightShadowSettings& settings);
+        void SetSize(float width, float height);
+        void SetDoubleSided(bool enabled);
 
         void SetPosition(float x, float y, float z);
         LightVector3 GetPosition() const;
@@ -54,6 +59,9 @@ namespace plagc
         bool GetCastShadows() const override;
         void SetVisible(bool visible) override;
         bool IsVisible() const override;
+        void SetLightMask(std::uint32_t mask) override;
+        void SetVisibilityFlags(std::uint32_t flags) override;
+        void SetShadowSettings(const LightShadowSettings& settings) override;
         void SetDirection(float x, float y, float z) override;
         LightVector3 GetDirection() const override;
 
@@ -76,6 +84,9 @@ namespace plagc
         bool GetCastShadows() const override;
         void SetVisible(bool visible) override;
         bool IsVisible() const override;
+        void SetLightMask(std::uint32_t mask) override;
+        void SetVisibilityFlags(std::uint32_t flags) override;
+        void SetShadowSettings(const LightShadowSettings& settings) override;
         void SetPosition(float x, float y, float z) override;
         LightVector3 GetPosition() const override;
         void SetAttenuation(float range, float constant, float linear, float quadratic) override;
@@ -101,6 +112,9 @@ namespace plagc
         bool GetCastShadows() const override;
         void SetVisible(bool visible) override;
         bool IsVisible() const override;
+        void SetLightMask(std::uint32_t mask) override;
+        void SetVisibilityFlags(std::uint32_t flags) override;
+        void SetShadowSettings(const LightShadowSettings& settings) override;
         void SetPosition(float x, float y, float z) override;
         LightVector3 GetPosition() const override;
         void SetAttenuation(float range, float constant, float linear, float quadratic) override;
@@ -116,4 +130,44 @@ namespace plagc
     private:
         OgreLightCommon m_Common;
     };
+    class OgreMaterialSystem;
+    class OgreAreaLight final : public AreaLight
+    {
+    public:
+        OgreAreaLight(Ogre::Light* light, Ogre::SceneNode* node, OgreMaterialSystem& materials);
+        ~OgreAreaLight() override;
+        LightType GetType() const override { return LightType::Area; }
+        void SetDiffuseColor(const LightColor& color) override;
+        LightColor GetDiffuseColor() const override;
+        void SetSpecularColor(const LightColor& color) override;
+        LightColor GetSpecularColor() const override;
+        void SetPowerScale(float scale) override;
+        float GetPowerScale() const override;
+        void SetCastShadows(bool enabled) override;
+        bool GetCastShadows() const override;
+        void SetVisible(bool visible) override;
+        bool IsVisible() const override;
+        void SetLightMask(std::uint32_t mask) override;
+        void SetVisibilityFlags(std::uint32_t flags) override;
+        void SetShadowSettings(const LightShadowSettings& settings) override;
+        void SetPosition(float x, float y, float z) override;
+        LightVector3 GetPosition() const override;
+        void SetAttenuation(float range, float constant, float linear, float quadratic) override;
+        void SetAttenuationByRadius(float radius, float threshold) override;
+        AttenuationProperties GetAttenuation() const override;
+        void SetDirection(float x, float y, float z) override;
+        LightVector3 GetDirection() const override;
+        void SetSize(float width, float height) override;
+        void SetDoubleSided(bool enabled) override;
+        void SetMode(AreaLightMode mode) override;
+        AreaLightMode GetMode() const override;
+        void SetTexture(Texture* texture) override;
+
+    private:
+        OgreLightCommon m_Common;
+        Ogre::Light* m_Native;
+        OgreMaterialSystem& m_Materials;
+        bool m_HasTexture = false;
+    };
+
 }

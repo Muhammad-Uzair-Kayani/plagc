@@ -13,6 +13,8 @@ namespace plagc
     class Camera;
     class SceneManager;
     class MaterialSystem;
+    class RendererBackend;
+    class CompositorSystem;
 
     class Renderer
     {
@@ -29,6 +31,8 @@ namespace plagc
         virtual SceneHandle GetActiveScene() const noexcept = 0;
         virtual SceneManager& GetSceneManager(SceneHandle handle) = 0;
         virtual MaterialSystem& GetMaterialSystem() = 0;
+        virtual RendererBackend& GetBackend() = 0;
+        virtual CompositorSystem& GetCompositorSystem() = 0;
         // Bind a camera in the currently selected scene.
         virtual void SetScene(const std::string& cameraName, const WorkspaceConfig& config = {}) = 0;
         virtual void SetScene(SceneManager& scene, Camera& camera) = 0;

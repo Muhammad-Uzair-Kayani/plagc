@@ -1,0 +1,87 @@
+vertex_program plagc/HDR/Fullscreen glslvk
+{
+    source Fullscreen_vs.glsl
+    default_params
+    {
+        param_named_auto worldViewProj worldviewproj_matrix
+    }
+}
+fragment_program plagc/HDR/ExposurePS glslvk
+{
+    source Exposure_ps.glsl
+}
+fragment_program plagc/HDR/BrightPS glslvk
+{
+    source Bright_ps.glsl
+}
+fragment_program plagc/HDR/BlurPS glslvk
+{
+    source Blur_ps.glsl
+}
+fragment_program plagc/HDR/TonePS glslvk
+{
+    source Tone_ps.glsl
+}
+fragment_program plagc/HDR/HistoryPS glslvk
+{
+    source History_ps.glsl
+}
+
+fragment_program plagc/HDR/SSAOPS glslvk
+{
+    source SSAO_ps.glsl
+}
+
+fragment_program plagc/HDR/ApplySSAOPS glslvk
+{
+    source ApplySSAO_ps.glsl
+}
+
+fragment_program plagc/HDR/SSRPS glslvk
+{
+    source SSR_ps.glsl
+}
+
+fragment_program plagc/HDR/FXAAPS glslvk
+{
+    source FXAA_ps.glsl
+}
+
+fragment_program plagc/HDR/PresentPS glslvk
+{
+    source Present_ps.glsl
+}
+
+fragment_program plagc/HDR/ResolveDepthPS glslvk
+{
+    source ResolveDepth_ps.glsl
+}
+
+fragment_program plagc/HDR/DOFPS glslvk
+{
+    source DOF_ps.glsl
+}
+
+fragment_program plagc/HDR/CinematicPS glslvk
+{
+    source Cinematic_ps.glsl
+}
+
+fragment_program plagc/HDR/MotionPS glslvk
+{
+    source Motion_ps.glsl
+}
+fragment_program plagc/HDR/GeneralBlurPS glslvk
+{
+    source GeneralBlur_ps.glsl
+}
+
+fragment_program plagc/HDR/PBSSSRPS glslvk
+{
+    source PBSSSR_ps.glsl
+}
+
+fragment_program plagc/HDR/CopyPS glslvk
+{
+    source Copy_ps.glsl
+}

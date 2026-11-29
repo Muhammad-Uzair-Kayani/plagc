@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "SceneFactory.h"
 #include "CommandSystem/SceneCommands.h"
+#include "CommandSystem/TypedSceneCommands.h"
+#include <cmath>
 
 #include <stdexcept>
 #include <utility>
@@ -53,16 +55,6 @@ namespace plagc
 
 	namespace
 	{
-		bool BeginRequest(const AssetStateRef& state, AssetState& previous)
-		{
-			previous = state->load(std::memory_order_acquire);
-			if (previous == AssetState::ReleaseRequested)
-				throw std::runtime_error("Asset release is still pending");
-			if (previous != AssetState::Unloaded && previous != AssetState::Failed)
-				return false;
-			state->store(AssetState::Requested, std::memory_order_release);
-			return true;
-		}
 
 		bool BeginRelease(const AssetStateRef& state)
 		{
@@ -81,31 +73,26 @@ namespace plagc
 		}
 	}
 
-	SceneHandle SceneFactory::CreateScene(const std::string& name, std::size_t workerThreads)
-	{
-		if (name.empty()) throw std::invalid_argument("Scene name cannot be empty");
-		const SceneHandle handle = MakeSceneHandle(name);
-		std::lock_guard lock(m_SceneMutex);
-		auto it = m_RequestedScenes.find(handle);
-		if (it == m_RequestedScenes.end())
-			it = m_RequestedScenes.emplace(handle, SceneRequest{name, workerThreads, std::make_shared<std::atomic<AssetState>>(AssetState::Unloaded)}).first;
-		auto& record = it->second;
-		if (record.Name != name) throw std::runtime_error("Scene handle collision");
-		AssetState previous;
-		const auto state = record.State->load(std::memory_order_acquire);
-		if (state == AssetState::Unloaded || state == AssetState::Failed)
+    SceneHandle SceneFactory::CreateScene(const std::string& name, std::size_t workerThreads)
+    {
+        if (name.empty()) throw std::invalid_argument("Scene name cannot be empty");
+        std::lock_guard lock(m_SceneMutex);
+        for (const auto& [id, record] : m_RequestedScenes)
         {
-            record.WorkerThreads = workerThreads;
-            record.Nodes.clear(); record.Items.clear(); record.Cameras.clear(); record.Lights.clear();
+            if (record.Name != name) continue;
+            auto state=record.State->load();
+            if (state==AssetState::Unloaded || state==AssetState::Failed) continue;
+            if (state==AssetState::ReleaseRequested) throw std::runtime_error("Scene release pending");
+            if (record.WorkerThreads!=workerThreads) throw std::runtime_error("Scene requested with different worker count");
+            return id;
         }
-		else if (record.WorkerThreads != workerThreads) throw std::runtime_error("Scene requested with different worker count");
-		if (BeginRequest(record.State, previous))
-		{
-			try { SubmitCommand<CreateSceneCommand>(handle, name, workerThreads, record.State); }
-			catch (...) { record.State->store(previous, std::memory_order_release); throw; }
-		}
-		return handle;
-	}
+        const SceneHandle handle{NextSceneObjectIdentity()};
+        auto state=std::make_shared<std::atomic<AssetState>>(AssetState::Requested);
+        m_RequestedScenes.emplace(handle,SceneRequest{name,workerThreads,state});
+        try { SubmitCommand<CreateSceneCommand>(handle,name,workerThreads,state); }
+        catch (...) { m_RequestedScenes.erase(handle); throw; }
+        return handle;
+    }
 
 	void SceneFactory::DestroyScene(SceneHandle scene)
 	{
@@ -173,6 +160,9 @@ namespace plagc
     SceneFactory::ObjectRequest& SceneFactory::ReserveObject(ObjectRequests& records, std::uint64_t handle, const std::string& name)
     {
         if (name.empty()) throw std::invalid_argument("Scene object name cannot be empty");
+        for (const auto& [id, record] : records)
+            if (id != handle && record.Name == name && ObjectState(record) != AssetState::Unloaded && ObjectState(record) != AssetState::Failed)
+                throw std::runtime_error("Scene object name already in use: " + name);
         auto it = records.find(handle);
         if (it != records.end())
         {
@@ -213,7 +203,7 @@ namespace plagc
         RequireScene(scene);
         auto& record = m_RequestedScenes.at(scene);
         if (parent != InvalidSceneNode) RequireAvailable(RequireObject(record.Nodes, parent));
-        const auto handle = MakeSceneNodeHandle(name);
+        const SceneNodeHandle handle{NextSceneObjectIdentity()};
         auto& request = ReserveObject(record.Nodes, handle, name);
         try { SubmitCommand<CreateSceneNodeCommand>(scene, handle, name, parent, request.State); }
         catch (...) { request.State->store(AssetState::Unloaded, std::memory_order_release); throw; }
@@ -226,7 +216,7 @@ namespace plagc
         RequireScene(scene);
         auto& record = m_RequestedScenes.at(scene);
         if (node != InvalidSceneNode) RequireAvailable(RequireObject(record.Nodes, node));
-        const auto handle = MakeSceneItemHandle(name);
+        const SceneItemHandle handle{NextSceneObjectIdentity()};
         auto& request = ReserveObject(record.Items, handle, name);
         try { SubmitCommand<CreateSceneItemCommand>(scene, handle, name, mesh, node, material, castShadows, request.State); }
         catch (...) { request.State->store(AssetState::Unloaded, std::memory_order_release); throw; }
@@ -238,8 +228,8 @@ namespace plagc
         std::lock_guard lock(m_SceneMutex);
         RequireScene(scene);
         auto& record = m_RequestedScenes.at(scene);
-        const auto node = MakeSceneNodeHandle(name);
-        const auto item = MakeSceneItemHandle(name);
+        const SceneNodeHandle node{NextSceneObjectIdentity()};
+        const SceneItemHandle item{NextSceneObjectIdentity()};
         auto& nodeRequest = ReserveObject(record.Nodes, node, name);
         ObjectRequest* itemRequest = nullptr;
         try
@@ -261,7 +251,8 @@ namespace plagc
         std::lock_guard lock(m_SceneMutex);
         RequireScene(scene);
         auto& record = m_RequestedScenes.at(scene);
-        const auto handle = MakeSceneCameraHandle(name);
+        if (!std::isfinite(fovYDegrees) || !std::isfinite(nearClip) || !std::isfinite(farClip) || !(fovYDegrees > 0 && fovYDegrees < 179 && nearClip > 0 && (farClip == 0 || farClip > nearClip))) throw std::invalid_argument("Invalid camera projection");
+        const SceneCameraHandle handle{NextSceneObjectIdentity()};
         auto& request = ReserveObject(record.Cameras, handle, name);
         try { SubmitCommand<CreateSceneCameraCommand>(scene, handle, name, fovYDegrees, nearClip, farClip, request.State); }
         catch (...) { request.State->store(AssetState::Unloaded, std::memory_order_release); throw; }
@@ -269,39 +260,60 @@ namespace plagc
     }
 
     SceneLightHandle SceneFactory::CreatePointLight(SceneHandle scene, const std::string& name, const LightColor& color, float power, float range)
-    {
-        std::lock_guard lock(m_SceneMutex);
-        RequireScene(scene);
-        auto& record = m_RequestedScenes.at(scene);
-        const auto handle = MakeSceneLightHandle(name);
-        auto& request = ReserveObject(record.Lights, handle, name);
-        try { SubmitCommand<CreateSceneLightCommand>(scene, handle, name, LightType::Point, color, power, range, request.State); }
-        catch (...) { request.State->store(AssetState::Unloaded, std::memory_order_release); throw; }
-        return handle;
-    }
-
+    { return CreateLightRequest(scene,name,LightType::Point,color,power,range); }
     SceneLightHandle SceneFactory::CreateDirectionalLight(SceneHandle scene, const std::string& name, const LightColor& color, float power)
+    { return CreateLightRequest(scene,name,LightType::Directional,color,power,0.0f); }
+    SceneLightHandle SceneFactory::CreateSpotLight(SceneHandle scene, const std::string& name, const LightColor& color, float power, float range)
+    { return CreateLightRequest(scene,name,LightType::Spot,color,power,range); }
+    SceneLightHandle SceneFactory::CreateLightRequest(SceneHandle scene, const std::string& name, LightType type, const LightColor& color, float power, float range)
     {
+        for (float v : {color.R,color.G,color.B,power}) if (!std::isfinite(v) || v < 0) throw std::invalid_argument("Invalid light color/power");
+        if (type != LightType::Directional && (!std::isfinite(range) || range <= 0)) throw std::invalid_argument("Invalid light range");
         std::lock_guard lock(m_SceneMutex);
         RequireScene(scene);
         auto& record = m_RequestedScenes.at(scene);
-        const auto handle = MakeSceneLightHandle(name);
+        const SceneLightHandle handle{NextSceneObjectIdentity()};
         auto& request = ReserveObject(record.Lights, handle, name);
-        try { SubmitCommand<CreateSceneLightCommand>(scene, handle, name, LightType::Directional, color, power, 0.0f, request.State); }
-        catch (...) { request.State->store(AssetState::Unloaded, std::memory_order_release); throw; }
+        request.Type = type;
+        try { SubmitCommand<CreateSceneLightCommand>(scene,handle,name,type,color,power,range,request.State); }
+        catch (...) { request.State->store(AssetState::Unloaded); throw; }
         return handle;
     }
-
-    SceneLightHandle SceneFactory::CreateSpotLight(SceneHandle scene, const std::string& name, const LightColor& color, float power, float range)
+    AssetStateRef SceneFactory::ConfigureCamera(SceneHandle scene, SceneCameraHandle camera, std::function<void(Camera&)> fn)
+    {
+        std::lock_guard lock(m_SceneMutex); RequireScene(scene);
+        RequireAvailable(RequireObject(m_RequestedScenes.at(scene).Cameras,camera));
+        auto ticket = std::make_shared<std::atomic<AssetState>>(AssetState::Requested);
+        SubmitCommand<ConfigureCameraCommand>(scene,camera,std::move(fn),ticket); return ticket;
+    }
+    AssetStateRef SceneFactory::ConfigureLight(SceneHandle scene, SceneLightHandle light, LightType type, std::function<void(Light&)> fn)
+    {
+        std::lock_guard lock(m_SceneMutex); RequireScene(scene);
+        auto& request = RequireObject(m_RequestedScenes.at(scene).Lights,light);
+        RequireAvailable(request);
+        if (request.Type != type) throw std::invalid_argument("Incorrect light type");
+        auto ticket = std::make_shared<std::atomic<AssetState>>(AssetState::Requested);
+        SubmitCommand<ConfigureLightCommand>(scene,light,type,std::move(fn),ticket); return ticket;
+    }
+    void SceneFactory::DestroyTypedLight(SceneHandle scene, SceneLightHandle light, LightType type)
+    {
+        std::lock_guard lock(m_SceneMutex); RequireScene(scene);
+        auto& request = RequireObject(m_RequestedScenes.at(scene).Lights,light);
+        if (request.Type != type) throw std::invalid_argument("Incorrect light type");
+        auto release = ReserveRelease(request);
+        try { SubmitCommand<DestroySceneLightCommand>(scene,light,request.State,release,type); }
+        catch (...) { request.Release.reset(); throw; }
+    }
+    AssetState SceneFactory::GetTypedLightState(SceneHandle scene, SceneLightHandle light, LightType type) const
     {
         std::lock_guard lock(m_SceneMutex);
-        RequireScene(scene);
-        auto& record = m_RequestedScenes.at(scene);
-        const auto handle = MakeSceneLightHandle(name);
-        auto& request = ReserveObject(record.Lights, handle, name);
-        try { SubmitCommand<CreateSceneLightCommand>(scene, handle, name, LightType::Spot, color, power, range, request.State); }
-        catch (...) { request.State->store(AssetState::Unloaded, std::memory_order_release); throw; }
-        return handle;
+        auto s = m_RequestedScenes.find(scene);
+        if (s == m_RequestedScenes.end()) return AssetState::Unloaded;
+        auto i = s->second.Lights.find(light.Value);
+        if (i == s->second.Lights.end() || i->second.Type != type) return AssetState::Unloaded;
+        auto state = s->second.State->load();
+        if (state != AssetState::Requested && state != AssetState::Loading && state != AssetState::Ready) return state;
+        return ObjectState(i->second);
     }
 
     void SceneFactory::DestroyNode(SceneHandle scene, SceneNodeHandle node)
@@ -447,5 +459,36 @@ namespace plagc
     {
         return GetObjectState(scene, handle, &SceneRequest::Lights);
     }
+
+    AssetStateRef SceneFactory::ConfigureItem(SceneHandle scene, SceneItemHandle item, std::function<void(Item&,RenderContext&)> fn)
+    {
+        std::lock_guard lock(m_SceneMutex); RequireScene(scene);
+        RequireAvailable(RequireObject(m_RequestedScenes.at(scene).Items,item));
+        auto state=std::make_shared<std::atomic<AssetState>>(AssetState::Requested);
+        SubmitCommand<ConfigureItemCommand>(scene,item,std::move(fn),state); return state;
+    }
+    AssetStateRef SceneFactory::SetSubMaterial(SceneHandle scene, SceneItemHandle item, std::size_t index, MaterialHandle material)
+    {
+        if (!material) throw std::invalid_argument("Invalid material handle");
+        return ConfigureItem(scene,item,[index,material](Item& object,RenderContext& ctx) {
+            auto* m=ctx.GetMaterialSystem().GetMaterial(material);
+            if (!m) throw std::invalid_argument("Unknown material");
+            object.SetSubMaterial(index,*m);
+        });
+    }
+    AssetStateRef SceneFactory::SetItemCastShadows(SceneHandle scene, SceneItemHandle item, bool enabled)
+    { return ConfigureItem(scene,item,[enabled](Item& v,RenderContext&) { v.SetCastShadows(enabled); }); }
+    AssetStateRef SceneFactory::SetItemVisible(SceneHandle scene, SceneItemHandle item, bool visible)
+    {  return ConfigureItem(scene,item,[visible](Item& v,RenderContext&) {  v.SetVisible(visible); }); }
+    AssetStateRef SceneFactory::SetItemVisibilityFlags(SceneHandle scene, SceneItemHandle item, std::uint32_t flags)
+    {  return ConfigureItem(scene,item,[flags](Item& v,RenderContext&) {  v.SetVisibilityFlags(flags); }); }
+    AssetStateRef SceneFactory::SetItemLightMask(SceneHandle scene, SceneItemHandle item, std::uint32_t mask)
+    {  return ConfigureItem(scene,item,[mask](Item& v,RenderContext&) {  v.SetLightMask(mask); }); }
+    AssetStateRef SceneFactory::SetItemRenderQueueGroup(SceneHandle scene, SceneItemHandle item, std::uint8_t group)
+    {  return ConfigureItem(scene,item,[group](Item& v,RenderContext&) {  v.SetRenderQueueGroup(group); }); }
+    AssetStateRef SceneFactory::SetItemRenderQueueSubGroup(SceneHandle scene, SceneItemHandle item, std::uint8_t group)
+    {  return ConfigureItem(scene,item,[group](Item& v,RenderContext&) {  v.SetRenderQueueSubGroup(group); }); }
+    AssetStateRef SceneFactory::SetItemRenderingDistance(SceneHandle scene, SceneItemHandle item, float distance)
+    { if (!std::isfinite(distance) || distance < 0) throw std::invalid_argument("Invalid rendering distance"); return ConfigureItem(scene,item,[distance](Item& v,RenderContext&) { if (!std::isfinite(distance) || distance < 0) throw std::invalid_argument("Invalid rendering distance"); v.SetRenderingDistance(distance); }); }
 
 }

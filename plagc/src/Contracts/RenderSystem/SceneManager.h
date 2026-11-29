@@ -1,5 +1,8 @@
 #pragma once
 #include "Core/Core.h"
+#include "ForwardLighting.h"
+#include "GlobalIlluminationSystem.h"
+#include "ReflectionSystem.h"
 #include "AssetManager/SceneHandle.h"
 #include "Contracts/RenderSystem/Camera.h"
 #include "Contracts/RenderSystem/SceneNode.h"
@@ -36,6 +39,7 @@ namespace plagc
         virtual DirectionalLight* CreateDirectionalLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) = 0;
         virtual PointLight* CreatePointLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) = 0;
         virtual SpotLight* CreateSpotLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) = 0;
+        virtual AreaLight* CreateAreaLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) = 0;
         virtual Light* GetLight(const std::string& name) const = 0;
         virtual DirectionalLight* GetDirectionalLight(const std::string& name) const = 0;
         virtual PointLight* GetPointLight(const std::string& name) const = 0;
@@ -44,6 +48,11 @@ namespace plagc
         virtual Light* GetLight(SceneLightHandle handle) const = 0;
         virtual void DestroyLight(SceneLightHandle handle) = 0;
 
+        virtual GlobalIlluminationSystem& GetGlobalIlluminationSystem() = 0;
+        virtual ReflectionSystem& GetReflectionSystem() = 0;
+
+        virtual void SetForwardLighting(const ForwardLightingSettings& settings) = 0;
+        virtual ForwardLightingSettings GetForwardLighting() const = 0;
         virtual void SetAmbientLight(const AmbientLightProperties& properties) = 0;
         virtual AmbientLightProperties GetAmbientLight() const = 0;
 

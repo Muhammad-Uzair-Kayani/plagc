@@ -1,0 +1,76 @@
+material plagc/HDR/SMAA/EdgeDetection
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            vertex_program_ref plagc/HDR/SMAA/EdgeDetection_vs {}
+            fragment_program_ref plagc/HDR/SMAA/EdgeDetection_ps {}
+            texture_unit rt_input
+            {
+                filtering none
+                tex_address_mode clamp
+            }
+        }
+    }
+}
+
+material plagc/HDR/SMAA/BlendingWeightCalculation
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            vertex_program_ref plagc/HDR/SMAA/BlendingWeightCalculation_vs {}
+            fragment_program_ref plagc/HDR/SMAA/BlendingWeightCalculation_ps {}
+            texture_unit edges
+            {
+                filtering bilinear
+                tex_address_mode clamp
+            }
+            texture_unit area
+            {
+                texture AreaTexDX10.dds
+                filtering bilinear
+                tex_address_mode clamp
+            }
+            texture_unit search
+            {
+                texture SearchTex.dds
+                filtering bilinear
+                tex_address_mode clamp
+            }
+        }
+    }
+}
+
+material plagc/HDR/SMAA/NeighborhoodBlending
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            vertex_program_ref plagc/HDR/SMAA/NeighborhoodBlending_vs {}
+            fragment_program_ref plagc/HDR/SMAA/NeighborhoodBlending_ps {}
+            texture_unit rt_input
+            {
+                filtering bilinear
+                tex_address_mode clamp
+            }
+            texture_unit weights
+            {
+                filtering bilinear
+                tex_address_mode clamp
+            }
+        }
+    }
+}

@@ -35,7 +35,7 @@ namespace plagc
 		void AddResourceLocation(const std::string& path, const std::string& group = "General", bool recursive = false);
 
 		ResourceHandle CreateMesh(const std::string& name, const std::string& group = "General");
-		ResourceHandle CreateTexture(const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB);
+		ResourceHandle CreateTexture(const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB, TextureKind kind = TextureKind::Texture2D);
 		MaterialHandle CreateMaterial(MaterialType type, const std::string& name);
 
 		void ReleaseResource(ResourceHandle resource);
@@ -63,6 +63,18 @@ namespace plagc
 		MaterialHandle CreateUnlitMaterial(const std::string& name, const MaterialColor& color);
 
 	private:
+        friend class MeshFactory;
+        friend class TextureFactory;
+        friend class CompositorFactory;
+        ResourceHandle CreateRenderTexture(const std::string&, const RenderTextureSettings&);
+        void RequireRenderTargetRequest(ResourceHandle) const;
+        friend class PBSMaterialFactory;
+        friend class UnlitMaterialFactory;
+        AssetState GetTypedResourceState(ResourceHandle handle, bool texture) const;
+        void ReleaseTypedResource(ResourceHandle handle, bool texture);
+        void RequireTextureRequest(ResourceHandle handle) const;
+        TextureKind RequireTextureKind(ResourceHandle handle) const;
+        std::unordered_map<std::string,ResourceHandle> m_ResourcesByKey;
 
 		explicit ResourceFactory() = default;
 
@@ -77,6 +89,8 @@ namespace plagc
 			std::string Key;
 			std::optional<TextureUsage> Usage;
 			AssetStateRef State;
+            TextureKind Kind = TextureKind::Texture2D;
+            std::optional<RenderTextureSettings> RenderTarget;
 		};
 		struct MaterialRequest
 		{

@@ -1,0 +1,343 @@
+// Scene-linear HDR with a per-workspace exposure texture and half-resolution bloom.
+compositor_node plagc.HDR.Node
+{
+    in 0 outputTarget
+    texture hdrColor target_width target_height PFG_RGBA16_FLOAT msaa 1
+    texture hdrDepth target_width target_height PFG_D32_FLOAT msaa 1
+    texture aoFactor target_width_scaled 0.5 target_height_scaled 0.5 PFG_R8_UNORM depth_pool 0 msaa 1
+    texture hdrAOColor target_width target_height PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    texture hdrSSRColor target_width target_height PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    texture hdrMotionColor target_width target_height PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    texture hdrDOFColor target_width target_height PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    texture blurColor target_width target_height PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    texture cinematicColor target_width target_height PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    texture ldrColor target_width target_height PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    texture aaColor target_width target_height PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    rtv hdrColor
+    {
+        depth hdrDepth
+    }
+    texture exposure 1 1 PFG_R32_FLOAT depth_pool 0 msaa 1
+    texture exposureHistory 1 1 PFG_R32_FLOAT depth_pool 0 msaa 1
+    texture bloomA target_width_scaled 0.5 target_height_scaled 0.5 PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    texture bloomB target_width_scaled 0.5 target_height_scaled 0.5 PFG_RGBA16_FLOAT depth_pool 0 msaa 1
+    target hdrColor
+    {
+        pass render_scene
+        {
+            load
+            {
+                all clear
+                clear_colour 0.15 0.25 0.4 1
+            }
+            store
+            {
+                colour store
+                depth store
+                stencil dont_care
+            }
+            overlays off
+            shadows off
+        }
+    }
+    target aoFactor
+    {
+        pass render_quad
+        {
+            identifier 8107
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+            material plagc/HDR/SSAO
+            input 0 hdrDepth
+        }
+    }
+    target hdrAOColor
+    {
+        pass render_quad
+        {
+            identifier 8108
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+            material plagc/HDR/ApplySSAO
+            input 0 hdrColor
+            input 1 hdrDepth
+            input 2 aoFactor
+        }
+    }
+    target hdrSSRColor
+    {
+        pass render_quad
+        {
+            identifier 8109
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+            material plagc/HDR/SSR
+            input 0 hdrAOColor
+            input 1 hdrDepth
+        }
+    }
+    target hdrMotionColor
+    {
+        pass render_quad
+        {
+            identifier 8115
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+            material plagc/HDR/Motion
+            input 0 hdrSSRColor
+            input 1 hdrDepth
+        }
+    }
+    target hdrDOFColor
+    {
+        pass render_quad
+        {
+            identifier 8113
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+            material plagc/HDR/DOF
+            input 0 hdrMotionColor
+            input 1 hdrDepth
+        }
+    }
+    target exposureHistory
+    {
+        pass clear
+        {
+            num_initial 1
+            load
+            {
+                colour clear
+                clear_colour 0 0 0 0
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+        }
+    }
+    target exposure
+    {
+        pass render_quad
+        {
+            identifier 8101
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store_or_resolve
+            }
+            material plagc/HDR/Exposure
+            input 0 hdrDOFColor
+            input 1 exposureHistory
+        }
+    }
+    target exposureHistory
+    {
+        pass render_quad
+        {
+            identifier 8106
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+            material plagc/HDR/History
+            input 0 exposure
+        }
+    }
+    target bloomA
+    {
+        pass render_quad
+        {
+            identifier 8102
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store_or_resolve
+            }
+            material plagc/HDR/Bright
+            input 0 hdrDOFColor
+            input 1 exposure
+        }
+    }
+    target bloomB
+    {
+        pass render_quad
+        {
+            identifier 8103
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store_or_resolve
+            }
+            material plagc/HDR/BlurH
+            input 0 bloomA
+        }
+    }
+    target bloomA
+    {
+        pass render_quad
+        {
+            identifier 8104
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store_or_resolve
+            }
+            material plagc/HDR/BlurV
+            input 0 bloomB
+        }
+    }
+    target ldrColor
+    {
+        pass render_quad
+        {
+            identifier 8105
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store_or_resolve
+            }
+            material plagc/HDR/Tone
+            input 0 hdrDOFColor
+            input 1 exposure
+            input 2 bloomA
+        }
+    }
+    target aaColor
+    {
+        pass render_quad
+        {
+            identifier 8110
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+            material plagc/HDR/FXAA
+            input 0 ldrColor
+        }
+    }
+    target blurColor
+    {
+        pass render_quad
+        {
+            identifier 8116
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+            material plagc/HDR/GeneralBlur
+            input 0 aaColor
+        }
+    }
+    target cinematicColor
+    {
+        pass render_quad
+        {
+            identifier 8114
+            load
+            {
+                all dont_care
+            }
+            store
+            {
+                all dont_care
+                colour store
+            }
+            material plagc/HDR/Cinematic
+            input 0 blurColor
+        }
+    }
+    target outputTarget
+    {
+        pass render_quad
+        {
+            identifier 8111
+            load
+            {
+                all load
+            }
+            store
+            {
+                all dont_care
+                colour store_or_resolve
+            }
+            material plagc/HDR/Present
+            input 0 cinematicColor
+        }
+    }
+}
+workspace plagc.HDR.Workspace
+{
+    connect_output plagc.HDR.Node 0
+}

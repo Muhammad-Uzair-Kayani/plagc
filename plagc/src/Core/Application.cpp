@@ -3,6 +3,17 @@
 #include "Config.h"
 #include "AssetManager/ResourceFactory.h"
 #include "AssetManager/SceneFactory.h"
+#include "AssetManager/CompositorFactory.h"
+#include "AssetManager/RenderingConfiguration.h"
+#include "AssetManager/PBSMaterialFactory.h"
+#include "AssetManager/UnlitMaterialFactory.h"
+#include "AssetManager/CameraFactory.h"
+#include "AssetManager/DirectionalLightFactory.h"
+#include "AssetManager/PointLightFactory.h"
+#include "AssetManager/SpotLightFactory.h"
+#include "AssetManager/AreaLightFactory.h"
+#include "AssetManager/MeshFactory.h"
+#include "AssetManager/TextureFactory.h"
 #include "CommandSystem/CommandAllocator.h"
 
 
@@ -45,6 +56,17 @@ namespace plagc
 
 		ResourceFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 		SceneFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		CompositorFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		RenderingConfiguration::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		PBSMaterialFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		UnlitMaterialFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		CameraFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		DirectionalLightFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		PointLightFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		SpotLightFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		AreaLightFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		MeshFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
+		TextureFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 
 	}
 
@@ -57,6 +79,17 @@ namespace plagc
 		// Renderer discards queued commands and destroys scenes, materials and resources.
 		m_Renderer.reset();
 		m_World.Shutdown();
+		TextureFactory::Get().Shutdown();
+		MeshFactory::Get().Shutdown();
+		AreaLightFactory::Get().Shutdown();
+		SpotLightFactory::Get().Shutdown();
+		PointLightFactory::Get().Shutdown();
+		DirectionalLightFactory::Get().Shutdown();
+		CameraFactory::Get().Shutdown();
+		UnlitMaterialFactory::Get().Shutdown();
+		PBSMaterialFactory::Get().Shutdown();
+		RenderingConfiguration::Get().Shutdown();
+		CompositorFactory::Get().Shutdown();
 		SceneFactory::Get().Shutdown();
 		ResourceFactory::Get().Shutdown();
 		CommandAllocator::Shutdown();

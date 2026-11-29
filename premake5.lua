@@ -1,6 +1,7 @@
 -- plagc workspace. Dependencies are built with Premake (no vendor CMake).
 ROOT_DIR = path.getabsolute(_SCRIPT_DIR)
 THIRD_PARTY_DIR = path.join(ROOT_DIR, "third-party")
+PLAGC_HDR_MEDIA_DIR = path.join(ROOT_DIR, "rendering_media/HDR")
 
 GLFW_DIR   = path.join(THIRD_PARTY_DIR, "glfw")
 SPDLOG_DIR = path.join(THIRD_PARTY_DIR, "spdlog")
@@ -23,8 +24,7 @@ workspace "plagc"
     startproject "Sandbox"
     staticruntime "Off"
 
-    -- Do not set system = windows globally. Native VS targets Windows;
-    -- native gmake2 on Linux targets Linux.
+    -- Match the host selected by Premake. OGRE.lua configures the Windows Vulkan build.
     filter "system:windows"
         systemversion "latest"
 

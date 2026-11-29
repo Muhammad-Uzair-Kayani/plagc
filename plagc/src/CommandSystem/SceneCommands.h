@@ -1,5 +1,6 @@
 #pragma once
 #include "Command.h"
+#include "AssetManager/RenderingValidation.h"
 #include "AssetManager/AssetState.h"
 #include "Contracts/RenderSystem/WorkspaceConfig.h"
 #include "Contracts/RenderSystem/SceneManager.h"
@@ -191,6 +192,8 @@ namespace plagc
             m_Operation.Execute([this, &context]
             {
                 auto& scene = context.GetSceneManager(m_Scene);
+                RenderingValidation::Clip(m_Near,m_Far,true);
+                if (!(m_Fov>0 && m_Fov<179)) throw std::invalid_argument("Invalid FOV");
                 auto* camera = scene.CreateCamera(m_Handle, m_Name);
                 try
                 {
@@ -220,12 +223,15 @@ namespace plagc
             m_Operation.Execute([this, &context]
             {
                 auto& scene = context.GetSceneManager(m_Scene);
+                RenderingValidation::NonNegative({m_Color.R,m_Color.G,m_Color.B,m_Power});
+                if (m_Type != LightType::Directional) RenderingValidation::Positive({m_Range});
                 Light* light = nullptr;
                 switch (m_Type)
                 {
                 case LightType::Point: light = scene.CreatePointLight(m_Handle, m_Name); break;
                 case LightType::Directional: light = scene.CreateDirectionalLight(m_Handle, m_Name); break;
                 case LightType::Spot: light = scene.CreateSpotLight(m_Handle, m_Name); break;
+                case LightType::Area: light = scene.CreateAreaLight(m_Handle, m_Name); break;
                 default: throw std::invalid_argument("Unsupported light type");
                 }
                 try
@@ -325,8 +331,8 @@ namespace plagc
     class DestroySceneLightCommand final : public Command
     {
     public:
-        DestroySceneLightCommand(SceneHandle scene, SceneLightHandle handle, AssetStateRef state = {}, AssetStateRef release = {})
-            : m_Scene(scene), m_Handle(handle), m_State(std::move(state)), m_Operation(std::move(release), true) {}
+        DestroySceneLightCommand(SceneHandle scene, SceneLightHandle handle, AssetStateRef state = {}, AssetStateRef release = {}, std::optional<LightType> type = {})
+            : m_Scene(scene), m_Handle(handle), m_State(std::move(state)), m_Type(type), m_Operation(std::move(release), true) {}
 
         void Execute(RenderContext& context) override
         {
@@ -334,7 +340,12 @@ namespace plagc
             {
                 // A failed creation has no renderer object to destroy.
                 if (!m_State || m_State->load(std::memory_order_acquire) == AssetState::Ready)
-                    context.GetSceneManager(m_Scene).DestroyLight(m_Handle);
+                {
+                    auto& scene=context.GetSceneManager(m_Scene);
+                    auto* light=scene.GetLight(m_Handle);
+                    if (m_Type && (!light || light->GetType()!=*m_Type)) throw std::invalid_argument("Incorrect or stale light handle");
+                    scene.DestroyLight(m_Handle);
+                }
                 if (m_State) m_State->store(AssetState::Unloaded, std::memory_order_release);
             });
         }
@@ -343,6 +354,7 @@ namespace plagc
         SceneHandle m_Scene;
         SceneLightHandle m_Handle;
         AssetStateRef m_State;
+        std::optional<LightType> m_Type;
         AssetOperation m_Operation;
     };
 
@@ -436,6 +448,7 @@ namespace plagc
                 directional->SetDirection(m_Direction.X, m_Direction.Y, m_Direction.Z);
             if (auto* spot = dynamic_cast<SpotLight*>(light))
                 spot->SetDirection(m_Direction.X, m_Direction.Y, m_Direction.Z);
+            if (auto* area = dynamic_cast<AreaLight*>(light)) area->SetDirection(m_Direction.X, m_Direction.Y, m_Direction.Z);
         }
 
     private:

@@ -4,6 +4,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace Ogre
@@ -25,8 +26,13 @@ namespace plagc
         void AddResourceLocation(const std::string& path, const std::string& group = "General", bool recursive = false) override;
 
         ResourceHandle LoadMesh(ResourceHandle handle, const std::string& name, const std::string& group = "General") override;
-        ResourceHandle LoadTexture(ResourceHandle handle, const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB) override;
+        ResourceHandle LoadTexture(ResourceHandle handle, const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB, TextureKind kind = TextureKind::Texture2D) override;
 
+        ResourceHandle CreateRenderTexture(ResourceHandle,const std::string&,const RenderTextureSettings&) override;
+        void RetainTexture(ResourceHandle) override;
+        void ReleaseTextureReference(ResourceHandle) noexcept override;
+        void RetainRenderTarget(ResourceHandle) override;
+        void ReleaseRenderTarget(ResourceHandle) noexcept override;
         ResourceHandle GetMesh(const std::string& name, const std::string& group = "General") const override;
         ResourceHandle GetTexture(const std::string& name, const std::string& group = "General") const override;
         bool HasResource(ResourceHandle handle) const override;
@@ -48,6 +54,9 @@ namespace plagc
             TextureUsage Usage = TextureUsage::ColorSRGB;
             Owner<Mesh> MeshObject;
             Owner<Texture> TextureObject;
+            TextureKind TextureType = TextureKind::Texture2D;
+            std::size_t References=0;
+            bool OwnsNativeTexture=false;
         };
 
         static std::string MakeKey(const std::string& name, const std::string& group);
@@ -57,9 +66,9 @@ namespace plagc
         Ogre::ResourceGroupManager* m_GroupManager = nullptr;
         Ogre::TextureGpuManager* m_TextureManager = nullptr;
         std::unordered_map<ResourceHandle, ResourceRecord> m_Resources;
+        std::unordered_set<ResourceHandle> m_RetiredHandles;
         std::unordered_map<std::string, ResourceHandle> m_MeshesByName;
         std::unordered_map<std::string, ResourceHandle> m_TexturesByName;
         // Native texture aliases can survive logical release.
-        std::unordered_map<std::string, std::pair<std::string, TextureUsage>> m_TextureAliases;
     };
 }

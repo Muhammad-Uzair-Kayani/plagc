@@ -25,6 +25,9 @@ local function ogreIncludes()
         path.join(OGRE_DIR, "OgreMain/include/Win32"),
         path.join(OGRE_DIR, "Components/Hlms/Common/include"),
         path.join(OGRE_DIR, "Components/Hlms/Pbs/include"),
+        path.join(OGRE_DIR, "Components/Hlms/Pbs/include/InstantRadiosity"),
+        path.join(OGRE_DIR, "Components/Hlms/Pbs/include/Cubemaps"),
+        path.join(OGRE_DIR, "Components/PlanarReflections/include"),
         path.join(OGRE_DIR, "Components/Hlms/Unlit/include"),
         path.join(OGRE_DIR, "RenderSystems/Vulkan/include"),
         path.join(OGRE_DIR, "RenderSystems/Vulkan/include/Windowing"),
@@ -63,7 +66,7 @@ local function createOgreSettings(config)
         OGRE_VULKAN_WINDOW_WIN32 = "1", OGRE_VULKAN_WINDOW_NULL = "0",
         OGRE_BUILD_COMPONENT_HLMS_PBS = "1", OGRE_BUILD_COMPONENT_HLMS_UNLIT = "1",
         OGRE_BUILD_COMPONENT_MESHLODGENERATOR = "0", OGRE_BUILD_COMPONENT_OVERLAY = "0",
-        OGRE_BUILD_COMPONENT_ATMOSPHERE = "0", OGRE_BUILD_COMPONENT_PLANAR_REFLECTIONS = "0",
+        OGRE_BUILD_COMPONENT_ATMOSPHERE = "0", OGRE_BUILD_COMPONENT_PLANAR_REFLECTIONS = "1",
         OGRE_BUILD_COMPONENT_SCENE_FORMAT = "0", OGRE_BUILD_PLUGIN_PFX = "0",
         OGRE_BUILD_PLUGIN_PFX2 = "0", OGRE_BUILD_COMPONENT_TERRAIN = "0",
         OGRE_BUILD_COMPONENT_PROPERTY = "0", OGRE_BUILD_COMPONENT_PAGING = "0",
@@ -90,7 +93,29 @@ local function createOgreSettings(config)
         OGRE_CONFIG_ENABLE_LIGHT_OBB_RESTRAINT = "0",
         OGRE_CONFIG_ENABLE_TBB_SCHEDULER = "0",
         OGRE_CONFIG_ENABLE_VIEWPORT_ORIENTATIONMODE = "0",
-        OGRE_CONFIG_RENDERDOC_INTEGRATION = "0"
+        OGRE_CONFIG_RENDERDOC_INTEGRATION = "0",
+
+        -- Substitutions used by the Ogre-Next 3.0 OgreBuildSettings.h template.
+        OGRE_CONFIG_LITTLE_ENDIAN = "1", OGRE_NAME_IS_OGRE_NEXT = "1",
+        OGRE_SET_EMBED_DEBUG_MODE = "1", OGRE_SET_DEBUG_MODE = debugMode,
+        OGRE_SET_DOUBLE = "0", OGRE_SET_NODE_INHERIT_TRANSFORM = "0",
+        OGRE_SET_ALLOCATOR = "0", OGRE_SET_CONTAINERS_USE_ALLOCATOR = "0",
+        OGRE_SET_STRING_USE_ALLOCATOR = "0", OGRE_SET_MEMTRACK_DEBUG = "0",
+        OGRE_SET_MEMTRACK_RELEASE = "0", OGRE_SET_ASSERT_MODE = "0",
+        OGRE_SET_THREADS = "0", OGRE_SET_THREAD_PROVIDER = "0",
+        OGRE_SET_DISABLE_MESHLOD = "1", OGRE_SET_DISABLE_FREEIMAGE = "1",
+        OGRE_SET_DISABLE_JSON = "0", OGRE_SET_DISABLE_DDS = "0",
+        OGRE_SET_DISABLE_PVRTC = "1", OGRE_SET_DISABLE_ETC = "1",
+        OGRE_SET_DISABLE_STBI = "0", OGRE_SET_DISABLE_ASTC = "1",
+        OGRE_SET_DISABLE_ZIP = "1", OGRE_SET_DISABLE_VIEWPORT_ORIENTATIONMODE = "1",
+        OGRE_SET_DISABLE_GLES2_GLSL_OPTIMISER = "1", OGRE_SET_DISABLE_GLES2_VAO_SUPPORT = "1",
+        OGRE_SET_DISABLE_GL_STATE_CACHE_SUPPORT = "1", OGRE_SET_DISABLE_GLES3_SUPPORT = "1",
+        OGRE_SET_RENDERDOC_INTEGRATION = "1", OGRE_SET_DISABLE_TBB_SCHEDULER = "1",
+        OGRE_SET_PROFILING = "0", OGRE_SET_PROFILING_EXHAUSTIVE = "0",
+        OGRE_SET_DISABLE_QUAD_BUFFER_STEREO = "1", OGRE_SET_DISABLE_AMD_AGS = "1",
+        OGRE_SET_DISABLE_FINE_LIGHT_MASK_GRANULARITY = "1",
+        OGRE_SET_ENABLE_LIGHT_OBB_RESTRAINT = "0", OGRE_SET_USE_SIMD = "1",
+        OGRE_SET_RESTRICT_ALIASING = "0", OGRE_SET_IDSTRING_ALWAYS_READABLE = "0"
     }
     local generated = nil
     if os.isfile(template) then
@@ -114,7 +139,9 @@ local function createOgreSettings(config)
         -- This is only a header, never a prebuilt binary. Keeps compatibility
         -- with the configuration previously used to build your existing engine.
         generated = loadText(previous)
-        generated = generated:gsub("(#define%s+OGRE_DEBUG_MODE%s+)%d+", "%1" .. debugMode)
+        generated = generated:gsub("(#[ \t]*define[ \t]+OGRE_DEBUG_MODE[ \t]+)%d+", function(prefix)
+            return prefix .. debugMode
+        end)
         print("[Ogre] Using legacy generated settings header for " .. config .. " (migration fallback)")
     end
     if not generated then
@@ -122,11 +149,27 @@ local function createOgreSettings(config)
               "Upload CMake/Templates/OgreBuildSettings.h.in so its substitutions can be mapped, " ..
               "or retain build/ogre-next/include/OgreBuildSettings.h once for migration.", 0)
     end
-    -- Define this once in the generated header, not again via /D (C4005).
-    generated = generated:gsub("/%* #undef OGRE_STATIC_LIB %*/", "#define OGRE_STATIC_LIB 1")
-    if not generated:find("#define%s+OGRE_STATIC_LIB") then
-        generated = "#define OGRE_STATIC_LIB 1\n" .. generated
+    -- Keep required features consistent when using the migration header too.
+    local function setBuildDefine(name, value)
+        local define = "#define " .. name .. " " .. value
+        local count
+        generated, count = generated:gsub("#[ \t]*define[ \t]+" .. name .. "%f[%W][^\r\n]*",
+            function() return define end)
+        if count == 0 then
+            generated, count = generated:gsub("/%*[ \t]*#undef[ \t]+" .. name .. "[ \t]*%*/",
+                function() return define end)
+        end
+        if count == 0 then
+            generated, count = generated:gsub("#[ \t]*undef[ \t]+" .. name .. "[ \t]*%f[\r\n]",
+                function() return define end)
+        end
+        if count == 0 then generated = define .. "\n" .. generated end
     end
+    setBuildDefine("OGRE_STATIC_LIB", "1")
+    setBuildDefine("OGRE_BUILD_COMPONENT_PLANAR_REFLECTIONS", "1")
+    setBuildDefine("OGRE_NO_JSON", "0")
+    setBuildDefine("OGRE_NO_DDS_CODEC", "0")
+    setBuildDefine("OGRE_NO_STBI_CODEC", "0")
     saveText(outfile, generated)
 end
 
@@ -234,8 +277,12 @@ end
 
 function linkOgreVulkan()
     -- Ordinary Premake project dependencies. No precompiled Ogre libraries.
-    links { "RenderSystem_Vulkan", "OgreNextHlmsPbs", "OgreNextHlmsUnlit", "OgreNextHlmsCommon", "OgreNextMain" }
-    dependson { "RenderSystem_Vulkan", "OgreNextHlmsPbs", "OgreNextHlmsUnlit", "OgreNextHlmsCommon", "OgreNextMain" }
+    local projects = {
+        "RenderSystem_Vulkan", "OgreNextHlmsPbs", "OgreNextHlmsUnlit",
+        "OgreNextPlanarReflections", "OgreNextHlmsCommon", "OgreNextMain"
+    }
+    links(projects)
+    dependson(projects)
     filter "system:windows"
         libdirs { path.join(VULKAN_SDK_DIR, "Lib") }
         links { "shaderc_combined", "vulkan-1" }
@@ -304,6 +351,7 @@ function createOgreProjects()
         error("Missing VULKAN_SDK environment variable", 0)
     end
     checkFile(path.join(OGRE_DIR, "OgreMain/include/OgrePrerequisites.h"), "Missing Ogre-Next source")
+    checkFile(path.join(OGRE_DIR, "Components/PlanarReflections/include/OgrePlanarReflections.h"), "Missing Ogre Planar Reflections source")
     checkFile(path.join(THIRD_PARTY_DIR, "rapidjson/include/rapidjson/document.h"), "Missing RapidJSON")
     checkFile(path.join(VULKAN_SDK_DIR, "Include/vulkan/vulkan.h"), "Missing Vulkan SDK")
     checkFile(path.join(VULKAN_SDK_DIR, "Include/shaderc/shaderc.h"), "Missing shaderc headers")
@@ -327,12 +375,19 @@ function createOgreProjects()
         }
         links { "OgreNextMain" }
 
+    ogreProject("OgreNextPlanarReflections")
+        files {
+            path.join(OGRE_DIR, "Components/PlanarReflections/include/**.h"),
+            path.join(OGRE_DIR, "Components/PlanarReflections/src/**.cpp")
+        }
+        links { "OgreNextMain" }
+
     ogreProject("OgreNextHlmsPbs")
         files {
             path.join(OGRE_DIR, "Components/Hlms/Pbs/include/**.h"),
             path.join(OGRE_DIR, "Components/Hlms/Pbs/src/**.cpp")
         }
-        links { "OgreNextHlmsCommon", "OgreNextMain" }
+        links { "OgreNextHlmsCommon", "OgreNextPlanarReflections", "OgreNextMain" }
 
     ogreProject("OgreNextHlmsUnlit")
         files {

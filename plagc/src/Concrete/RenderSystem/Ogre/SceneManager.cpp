@@ -7,6 +7,8 @@
 #include "Item.h"
 #include "MaterialSystem.h"
 #include "OgreRenderer.h"
+#include "GlobalIlluminationSystem.h"
+#include "ReflectionSystem.h"
 
 #include <OgreRoot.h>
 #include <OgreSceneManager.h>
@@ -41,12 +43,15 @@ namespace plagc
 		CORE_INFO("Actual Ogre workers: {}", m_SceneManager->getNumWorkerThreads());
 
         if (!m_SceneManager) throw std::runtime_error("Failed to create Ogre SceneManager: " + name);
+        m_DefaultShadowExtrusion = m_SceneManager->getShadowDirectionalLightExtrusionDistance();
     }
 
     OgreSceneManager::~OgreSceneManager()
     {
         // Detach the active workspace before destroying its scene or cameras.
-        if (m_ActiveRenderer) m_ActiveRenderer->ClearScene();
+        if (m_ActiveRenderer && m_ActiveRenderer->m_ActiveScene == this) m_ActiveRenderer->ClearScene();
+        m_Reflections.reset();
+        m_GI.reset();
         m_Cameras.clear();
         m_Lights.clear();
         m_Items.clear();
@@ -59,7 +64,7 @@ namespace plagc
     Camera* OgreSceneManager::CreateCamera(SceneCameraHandle handle, const std::string& name)
     {
         if (name.empty()) throw std::invalid_argument("Camera name cannot be empty");
-        if (handle != MakeSceneCameraHandle(name)) throw std::invalid_argument("Invalid camera identity");
+        if (!handle || GetCamera(name)) throw std::invalid_argument("Invalid or duplicate camera identity");
         if (m_Cameras.contains(handle)) throw std::runtime_error("Camera already exists or handle collision: " + name);
 
         Ogre::Camera* native = m_SceneManager->createCamera(name);
@@ -78,8 +83,8 @@ namespace plagc
 
     Camera* OgreSceneManager::GetCamera(const std::string& name) const
     {
-        auto it = m_Cameras.find(MakeSceneCameraHandle(name));
-        return it == m_Cameras.end() || it->second.Name != name ? nullptr : it->second.Wrapper.get();
+        for (const auto& [id, record] : m_Cameras) if (record.Name == name) return record.Wrapper.get();
+        return nullptr;
     }
 
     Camera* OgreSceneManager::GetCamera(SceneCameraHandle handle) const
@@ -91,15 +96,14 @@ namespace plagc
     void OgreSceneManager::DestroyCamera(const std::string& name)
     {
         if (!GetCamera(name)) throw std::runtime_error("Unknown camera: " + name);
-        DestroyCamera(MakeSceneCameraHandle(name));
+        for (const auto& [id, record] : m_Cameras) if (record.Name == name) { DestroyCamera(id); return; }
     }
 
     void OgreSceneManager::DestroyCamera(SceneCameraHandle handle)
     {
         auto it = m_Cameras.find(handle);
         if (it == m_Cameras.end()) throw std::runtime_error("Unknown camera handle");
-        if (m_ActiveRenderer && m_ActiveRenderer->m_ActiveCamera == it->second.Native)
-            m_ActiveRenderer->ClearScene();
+        if (m_ActiveRenderer) m_ActiveRenderer->BeforeDestroyCamera(it->second.Native);
         m_SceneManager->destroyCamera(it->second.Native);
         m_Cameras.erase(it);
     }
@@ -107,7 +111,7 @@ namespace plagc
     Light* OgreSceneManager::CreateLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent, LightType type)
     {
         if (name.empty()) throw std::invalid_argument("Light name cannot be empty");
-        if (handle != MakeSceneLightHandle(name)) throw std::invalid_argument("Invalid light identity");
+        if (!handle || GetLight(name)) throw std::invalid_argument("Invalid or duplicate light identity");
         if (m_Lights.contains(handle)) throw std::runtime_error("Light already exists or handle collision: " + name);
 
         Ogre::SceneNode* parentNode = parent == InvalidSceneNode ? m_SceneManager->getRootSceneNode() : RequireNode(parent);
@@ -131,6 +135,12 @@ namespace plagc
             case LightType::Spot:
                 native->setType(Ogre::Light::LT_SPOTLIGHT);
                 wrapper = Owner<Light>(new OgreSpotLight(native, transform));
+                break;
+            case LightType::Area:
+                native->setType(Ogre::Light::LT_AREA_APPROX);
+                native->setCastShadows(false);
+                native->setRectSize(Ogre::Vector2(1,1));
+                wrapper = Owner<Light>(new OgreAreaLight(native, transform, *m_Materials));
                 break;
             default:
                 throw std::invalid_argument("Unsupported light type");
@@ -165,8 +175,8 @@ namespace plagc
 
     Light* OgreSceneManager::GetLight(const std::string& name) const
     {
-        auto it = m_Lights.find(MakeSceneLightHandle(name));
-        return it == m_Lights.end() || it->second.Name != name ? nullptr : it->second.Wrapper.get();
+        for (const auto& [id, record] : m_Lights) if (record.Name == name) return record.Wrapper.get();
+        return nullptr;
     }
 
     Light* OgreSceneManager::GetLight(SceneLightHandle handle) const
@@ -193,16 +203,48 @@ namespace plagc
     void OgreSceneManager::DestroyLight(const std::string& name)
     {
         if (!GetLight(name)) throw std::runtime_error("Unknown light: " + name);
-        DestroyLight(MakeSceneLightHandle(name));
+        for (const auto& [id, record] : m_Lights) if (record.Name == name) { DestroyLight(id); return; }
     }
 
     void OgreSceneManager::DestroyLight(SceneLightHandle handle)
     {
         auto it = m_Lights.find(handle);
         if (it == m_Lights.end()) throw std::runtime_error("Unknown light handle");
+        if (m_ActiveRenderer) m_ActiveRenderer->BeforeDestroyLight(*this,handle);
+        it->second.Wrapper.reset();
         m_SceneManager->destroyLight(it->second.Native);
         m_SceneManager->destroySceneNode(it->second.TransformNode);
         m_Lights.erase(it);
+    }
+
+    GlobalIlluminationSystem& OgreSceneManager::GetGlobalIlluminationSystem()
+    { if (!m_GI) m_GI = MakeUnique<OgreGlobalIlluminationSystem>(*this); return *m_GI; }
+    ReflectionSystem& OgreSceneManager::GetReflectionSystem()
+    { if (!m_Reflections) m_Reflections = MakeUnique<OgreReflectionSystem>(*this); return *m_Reflections; }
+
+    void OgreSceneManager::SetForwardLighting(const ForwardLightingSettings& s)
+    {
+        ValidateForwardLighting(s);
+        if (m_GI && m_GI->UsesVirtualLights() && s.Mode == ForwardLightingMode::Disabled) throw std::logic_error("Clear GI before disabling Forward+");
+        if (m_Reflections && m_Reflections->IsConfigured()) throw std::logic_error("Clear reflection system before reconfiguring Forward+");
+        switch (s.Mode)
+        {
+        case ForwardLightingMode::Disabled:
+            if (m_ForwardLighting.Mode == ForwardLightingMode::Forward3D)
+                m_SceneManager->setForward3D(false,m_ForwardLighting.Width,m_ForwardLighting.Height,m_ForwardLighting.DepthSlices,m_ForwardLighting.LightsPerCell,m_ForwardLighting.MinDistance,m_ForwardLighting.MaxDistance);
+            else if (m_ForwardLighting.Mode == ForwardLightingMode::ForwardClustered)
+                m_SceneManager->setForwardClustered(false,m_ForwardLighting.Width,m_ForwardLighting.Height,m_ForwardLighting.DepthSlices,m_ForwardLighting.LightsPerCell,m_ForwardLighting.DecalsPerCell,m_ForwardLighting.ProbesPerCell,m_ForwardLighting.MinDistance,m_ForwardLighting.MaxDistance);
+            break;
+        case ForwardLightingMode::Forward3D:
+            m_SceneManager->setForward3D(true,s.Width,s.Height,s.DepthSlices,s.LightsPerCell,s.MinDistance,s.MaxDistance);
+            break;
+        case ForwardLightingMode::ForwardClustered:
+            m_SceneManager->setForwardClustered(true,s.Width,s.Height,s.DepthSlices,s.LightsPerCell,s.DecalsPerCell,s.ProbesPerCell,s.MinDistance,s.MaxDistance);
+            break;
+        default: throw std::invalid_argument("Unknown forward lighting mode");
+        }
+        m_ForwardLighting = s;
+        if (m_GI) m_GI->RestoreForwardState();
     }
 
     void OgreSceneManager::SetAmbientLight(const AmbientLightProperties& properties)
@@ -236,7 +278,7 @@ namespace plagc
         Ogre::SceneNode* native = parentNode->createChildSceneNode();
         try
         {
-            if (handle != MakeSceneNodeHandle(name)) throw std::invalid_argument("Invalid node identity");
+            if (!handle) throw std::invalid_argument("Invalid node identity");
             if (m_Nodes.contains(handle)) throw std::runtime_error("Node handle collision");
             m_Nodes.emplace(handle, NodeRecord{ name, MakeUnique<OgreSceneNode>(native, m_SceneManager), native });
             try { m_NodesByName.emplace(name, handle); }
@@ -288,7 +330,7 @@ namespace plagc
         Ogre::Item* native = m_SceneManager->createItem(nativeMesh);
         try
         {
-            if (handle != MakeSceneItemHandle(name)) throw std::invalid_argument("Invalid item identity");
+            if (!handle) throw std::invalid_argument("Invalid item identity");
             if (m_Items.contains(handle)) throw std::runtime_error("Item handle collision");
             m_Items.emplace(handle, ItemRecord{ name, MakeUnique<OgreItem>(native, m_SceneManager), native });
             try { m_ItemsByName.emplace(name, handle); }
@@ -324,9 +366,16 @@ namespace plagc
     void OgreSceneManager::DestroyItem(SceneItemHandle handle)
     {
         Ogre::Item* native = RequireItem(handle);
+        if (m_GI) m_GI->BeforeDestroyItem(handle);
+        if (m_Reflections) m_Reflections->BeforeDestroyItem(handle);
         m_SceneManager->destroyItem(native);
         m_ItemsByName.erase(m_Items.at(handle).Name);
         m_Items.erase(handle);
+    }
+
+    AreaLight* OgreSceneManager::CreateAreaLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent)
+    {
+        return static_cast<AreaLight*>(CreateLight(handle, name, parent, LightType::Area));
     }
 
 }

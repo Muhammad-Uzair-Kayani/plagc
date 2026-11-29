@@ -9,6 +9,8 @@ namespace plagc
     SceneManager& RenderContext::GetSceneManager() const { return GetSceneManager(GetActiveScene()); }
     SceneManager& RenderContext::GetSceneManager(SceneHandle handle) const { return m_Renderer.GetSceneManager(handle); }
     MaterialSystem& RenderContext::GetMaterialSystem() const { return m_Renderer.GetMaterialSystem(); }
+    CompositorSystem& RenderContext::GetCompositorSystem() const { return m_Renderer.GetCompositorSystem(); }
+    RendererBackend& RenderContext::GetBackend() const { return m_Renderer.GetBackend(); }
     SceneHandle RenderContext::GetActiveScene() const noexcept { return m_Renderer.GetActiveScene(); }
     void RenderContext::InitializeMaterialSystem(const std::string& hlmsPath) { m_Renderer.InitializeMaterialSystem(hlmsPath); }
     void RenderContext::CreateScene(SceneHandle handle, const std::string& name, std::size_t workerThreads)

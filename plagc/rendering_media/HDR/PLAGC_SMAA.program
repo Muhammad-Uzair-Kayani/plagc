@@ -1,0 +1,62 @@
+vertex_program plagc/HDR/SMAA/EdgeDetection_vs glslvk
+{
+    source SMAA_EdgeDetection_vs.vulkan.glsl
+    enable_include_header true
+    default_params
+    {
+        param_named_auto worldViewProj worldviewproj_matrix
+        param_named_auto viewportSize viewport_size
+    }
+}
+
+fragment_program plagc/HDR/SMAA/EdgeDetection_ps glslvk
+{
+    source SMAA_EdgeDetection_ps.vulkan.glsl
+    enable_include_header true
+    default_params
+    {
+        param_named_auto viewportSize viewport_size
+    }
+}
+
+vertex_program plagc/HDR/SMAA/BlendingWeightCalculation_vs glslvk
+{
+    source SMAA_BlendingWeightCalculation_vs.vulkan.glsl
+    enable_include_header true
+    default_params
+    {
+        param_named_auto worldViewProj worldviewproj_matrix
+        param_named_auto viewportSize viewport_size
+    }
+}
+
+fragment_program plagc/HDR/SMAA/BlendingWeightCalculation_ps glslvk
+{
+    source SMAA_BlendingWeightCalculation_ps.vulkan.glsl
+    enable_include_header true
+    default_params
+    {
+        param_named_auto viewportSize viewport_size
+    }
+}
+
+vertex_program plagc/HDR/SMAA/NeighborhoodBlending_vs glslvk
+{
+    source SMAA_NeighborhoodBlending_vs.vulkan.glsl
+    enable_include_header true
+    default_params
+    {
+        param_named_auto worldViewProj worldviewproj_matrix
+        param_named_auto viewportSize viewport_size
+    }
+}
+
+fragment_program plagc/HDR/SMAA/NeighborhoodBlending_ps glslvk
+{
+    source SMAA_NeighborhoodBlending_ps.vulkan.glsl
+    enable_include_header true
+    default_params
+    {
+        param_named_auto viewportSize viewport_size
+    }
+}

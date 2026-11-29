@@ -1,0 +1,550 @@
+material plagc/HDR/Exposure
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/ExposurePS
+            {
+                param_named hdrParams float4 0 -4 4 0
+                param_named adaptParams float4 0 3 1 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/Bright
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/BrightPS
+            {
+                param_named hdrParams float4 1 0.5 1 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/BlurH
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/BlurPS
+            {
+                param_named hdrParams float4 1 0 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+        }
+    }
+}
+
+material plagc/HDR/BlurV
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/BlurPS
+            {
+                param_named hdrParams float4 0 1 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+        }
+    }
+}
+
+material plagc/HDR/Tone
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/TonePS
+            {
+                param_named hdrParams float4 0.15 2 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+        }
+    }
+}
+
+
+material plagc/HDR/History
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/HistoryPS
+            {
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/SSAO
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/SSAOPS
+            {
+                param_named aoParams float4 1 1 0.025 16
+                param_named depthParams float4 -1 -0.2 -1 0
+                param_named projectionParams float4 1 1 0 0
+                param_named projectionOffset float4 0 0 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/ApplySSAO
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/ApplySSAOPS
+            {
+                param_named aoParams float4 1 1 0.025 16
+                param_named depthParams float4 -1 -0.2 -1 0
+                param_named projectionParams float4 1 1 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/SSR
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/SSRPS
+            {
+                param_named ssrParams float4 20 0.15 0.15 0.03
+                param_named ssrQuality float4 48 0.08 0 0
+                param_named depthParams float4 -1 -0.2 -1 0
+                param_named projectionParams float4 1 1 0 0
+                param_named projectionOffset float4 0 0 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/FXAA
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/FXAAPS
+            {
+                param_named aaParams float4 0 0.125 0.0312 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+        }
+    }
+}
+
+material plagc/HDR/Present
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/PresentPS
+            {
+                param_named presentParams float4 0 0 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+        }
+    }
+}
+
+material plagc/HDR/ResolveDepth
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/ResolveDepthPS
+            {
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/DOF
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/DOFPS
+            {
+                param_named dofParams float4 0 10 5 4
+                param_named depthParams float4 -1 -0.2 -1 0
+                param_named dofDepthMode float4 0 0 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/Cinematic
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/CinematicPS
+            {
+                param_named gradeParams float4 1 1 0 0
+                param_named lensParams float4 0 0 0 0
+                param_named finishParams float4 0 0 0 0
+                param_named lutParams float4 0 2 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+            texture_unit
+            {
+                texture PLAGC_LUTIdentity.png
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/Motion
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/MotionPS
+            {
+                param_named motionParams float4 0 16 0 0
+                param_named reproject0 float4 1 0 0 0
+                param_named reproject1 float4 0 1 0 0
+                param_named reproject2 float4 0 0 1 0
+                param_named reproject3 float4 0 0 0 1
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/GeneralBlur
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/GeneralBlurPS
+            {
+                param_named blurParams float4 0 0 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+        }
+    }
+}
+
+material plagc/HDR/PBSSSR
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen
+            {
+            }
+            fragment_program_ref plagc/HDR/PBSSSRPS
+            {
+                param_named ssrParams float4 20 0.15 0.15 0.03
+                param_named ssrQuality float4 48 0.08 0 0
+                param_named depthParams float4 -1 -0.2 -1 0
+                param_named projectionParams float4 1 1 0 0
+                param_named projectionOffset float4 0 0 0 0
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering none
+            }
+        }
+    }
+}
+
+material plagc/HDR/Copy
+{
+    technique
+    {
+        pass
+        {
+            depth_check off
+            depth_write off
+            cull_hardware none
+            lighting off
+            vertex_program_ref plagc/HDR/Fullscreen {}
+            fragment_program_ref plagc/HDR/CopyPS {}
+            texture_unit
+            {
+                tex_address_mode clamp
+                filtering linear linear none
+            }
+        }
+    }
+}

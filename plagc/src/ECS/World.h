@@ -53,6 +53,9 @@ namespace plagc
 			float range = 50.0f
 		);
 
+        Entity CreateAreaLightEntity(const std::string& entityName,const LightColor& color,
+            float power=1.f,float range=100.f);
+
 		Entity CreateDirectionalLightEntity(
 			const std::string& entityName,
 			const LightColor& color = { 1.0f, 1.0f, 1.0f },

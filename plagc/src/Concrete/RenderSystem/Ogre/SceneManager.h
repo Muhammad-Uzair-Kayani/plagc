@@ -16,7 +16,10 @@ namespace Ogre
 namespace plagc
 {
     class OgreMaterialSystem;
+    class OgreGlobalIlluminationSystem;
+    class OgreReflectionSystem;
     class OgreRenderer;
+    class OgreCompositorSystem;
 
     class OgreSceneManager final : public SceneManager
     {
@@ -33,6 +36,7 @@ namespace plagc
         DirectionalLight* CreateDirectionalLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) override;
         PointLight* CreatePointLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) override;
         SpotLight* CreateSpotLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) override;
+        AreaLight* CreateAreaLight(SceneLightHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) override;
         Light* GetLight(const std::string& name) const override;
         DirectionalLight* GetDirectionalLight(const std::string& name) const override;
         PointLight* GetPointLight(const std::string& name) const override;
@@ -41,6 +45,11 @@ namespace plagc
         Light* GetLight(SceneLightHandle handle) const override;
         void DestroyLight(SceneLightHandle handle) override;
 
+        GlobalIlluminationSystem& GetGlobalIlluminationSystem() override;
+        ReflectionSystem& GetReflectionSystem() override;
+
+        void SetForwardLighting(const ForwardLightingSettings& settings) override;
+        ForwardLightingSettings GetForwardLighting() const override { return m_ForwardLighting; }
         void SetAmbientLight(const AmbientLightProperties& properties) override;
         AmbientLightProperties GetAmbientLight() const override;
 
@@ -59,7 +68,12 @@ namespace plagc
         OgreMaterialSystem* GetOgreMaterialSystem() const { return m_Materials; }
 
     private:
+        friend class OgreGlobalIlluminationSystem;
+        friend class OgreReflectionSystem;
+        friend class OgreMaterialSystem;
         friend class OgreRenderer;
+        friend class OgreCompositorSystem;
+        bool m_RendererOwned = false;
         OgreRenderer* m_ActiveRenderer = nullptr;
 
         struct CameraRecord
@@ -95,6 +109,10 @@ namespace plagc
         Ogre::SceneNode* RequireNode(SceneNodeHandle handle) const;
         Ogre::Item* RequireItem(SceneItemHandle handle) const;
 
+        Owner<OgreGlobalIlluminationSystem> m_GI;
+        Owner<OgreReflectionSystem> m_Reflections;
+        ForwardLightingSettings m_ForwardLighting{ForwardLightingMode::Disabled};
+        float m_DefaultShadowExtrusion = 0.f;
         Ogre::SceneManager* m_SceneManager = nullptr;
         OgreMaterialSystem* m_Materials = nullptr; // Non-owning; must outlive this scene.
         std::unordered_map<SceneCameraHandle, CameraRecord> m_Cameras;

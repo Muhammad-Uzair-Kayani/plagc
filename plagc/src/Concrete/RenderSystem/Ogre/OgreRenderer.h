@@ -19,6 +19,8 @@ namespace plagc
 {
     class OgreSceneManager;
     class MaterialSystem;
+    class OgreRendererBackend;
+    class OgreCompositorSystem;
 
     class OgreRenderer final : public Renderer
     {
@@ -33,6 +35,8 @@ namespace plagc
         SceneHandle GetActiveScene() const noexcept override { return m_ActiveSceneHandle; }
         SceneManager& GetSceneManager(SceneHandle handle) override;
         MaterialSystem& GetMaterialSystem() override;
+        RendererBackend& GetBackend() override;
+        CompositorSystem& GetCompositorSystem() override;
         void SetScene(const std::string& cameraName, const WorkspaceConfig& config = {}) override;
         void SetScene(SceneManager& scene, Camera& camera) override;
         void SetScene(SceneManager& scene, Camera& camera, const WorkspaceConfig& config) override;
@@ -45,15 +49,15 @@ namespace plagc
         void ExecuteCommands();
         friend class OgreSceneManager;
         explicit OgreRenderer(Window* window, RenderFrame* frame);
-        void InitWindow(Window* window);
-        void CreateShadowNode(const std::string& name, const ShadowSettings& settings);
+        void BeforeDestroyLight(const OgreSceneManager&, SceneLightHandle);
+        void BeforeDestroyCamera(Ogre::Camera* camera);
         void Shutdown();
         friend class RendererBuilder;
 
     private:
         // Keep the statically installed plugin alive until Root has shut down.
-        Owner<Ogre::VulkanPlugin> m_VulkanPlugin;
-        Owner<Ogre::Root> m_Root;
+        Owner<OgreRendererBackend> m_Backend;
+        Owner<OgreCompositorSystem> m_CompositorSystem;
         // Scene depends on materials; both must die before Ogre Root.
         Owner<MaterialSystem> m_MaterialSystem;
         struct SceneRecord
@@ -64,14 +68,8 @@ namespace plagc
         };
         std::vector<SceneRecord> m_Scenes;
         SceneHandle m_ActiveSceneHandle = InvalidScene;
-        Ogre::Window* m_RenderWindow = nullptr;
-        Ogre::CompositorManager2* m_Compositor = nullptr;
-        Ogre::CompositorWorkspace* m_Workspace = nullptr;
         OgreSceneManager* m_ActiveScene = nullptr;
         Ogre::Camera* m_ActiveCamera = nullptr;
-        std::string m_WorkspaceDefinition;
-        std::string m_ShadowNodeDefinition;
-        std::uint64_t m_NextWorkspace = 1;
         RenderFrame* p_RenderFrame;
     };
 }

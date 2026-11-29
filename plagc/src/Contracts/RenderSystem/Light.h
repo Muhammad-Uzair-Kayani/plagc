@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdint>
+#include <stdexcept>
 
 namespace plagc
 {
@@ -6,7 +8,8 @@ namespace plagc
     {
         Directional,
         Point,
-        Spot
+        Spot,
+        Area
     };
 
     struct LightColor
@@ -31,6 +34,12 @@ namespace plagc
         float Quadratic = 0.0f;
     };
 
+    struct LightShadowSettings
+    {
+        float FarDistance = 0.0f;
+        float NearClip = -1.0f;
+        float FarClip = -1.0f;
+    };
     class Light
     {
     public:
@@ -47,6 +56,9 @@ namespace plagc
         virtual bool GetCastShadows() const = 0;
         virtual void SetVisible(bool visible) = 0;
         virtual bool IsVisible() const = 0;
+        virtual void SetLightMask(std::uint32_t mask) = 0;
+        virtual void SetVisibilityFlags(std::uint32_t flags) = 0;
+        virtual void SetShadowSettings(const LightShadowSettings& settings) = 0;
 
     protected:
         Light() = default;
@@ -81,4 +93,28 @@ namespace plagc
         virtual float GetSpotlightOuterAngle() const = 0;
         virtual float GetSpotlightFalloff() const = 0;
     };
+
+    class Texture;
+    enum class AreaLightMode { Approximate, LTC };
+    inline void ValidateAreaLightMode(AreaLightMode mode)
+    { if (mode != AreaLightMode::Approximate && mode != AreaLightMode::LTC) throw std::invalid_argument("Invalid area light mode"); }
+    struct AreaLightShadingSettings
+    {
+        std::uint16_t ApproximateLimit = 4, LtcLimit = 4;
+    };
+    inline void ValidateAreaLightShading(const AreaLightShadingSettings& settings)
+    { if (settings.ApproximateLimit > 32 || settings.LtcLimit > 32) throw std::invalid_argument("Area light shader capacity exceeds 32 per type"); }
+
+    class AreaLight : public PositionalLight
+    {
+    public:
+        virtual void SetDirection(float x, float y, float z) = 0;
+        virtual LightVector3 GetDirection() const = 0;
+        virtual void SetSize(float width, float height) = 0;
+        virtual void SetDoubleSided(bool enabled) = 0;
+        virtual void SetMode(AreaLightMode mode) = 0;
+        virtual AreaLightMode GetMode() const = 0;
+        virtual void SetTexture(Texture* texture) = 0; // null clears the mask
+    };
+
 }

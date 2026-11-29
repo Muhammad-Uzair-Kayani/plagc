@@ -49,6 +49,14 @@ project "Sandbox"
     linkOgreVulkan()
     copyOgreMediaToSandbox()
 
+    -- Sandbox starts in its output directory. Match the relative path used
+    -- when registering the PLAGC_HDR resource group.
+    postbuildcommands {
+        '{COPYDIR} "' .. PLAGC_HDR_MEDIA_DIR .. '" "%{cfg.targetdir}/rendering_media/HDR"',
+        '{COPYDIR} "' .. path.join(ROOT_DIR, "rendering_media/SandboxTests") ..
+        '" "%{cfg.targetdir}/rendering_media/SandboxTests"'
+    }
+
     filter "action:vs*"
         buildoptions { "/utf-8" }
 
