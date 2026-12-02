@@ -11,6 +11,7 @@
 namespace plagc
 {
     class Camera;
+    struct OverlayFrame;
     class SceneManager;
     class MaterialSystem;
     class RendererBackend;
@@ -22,6 +23,7 @@ namespace plagc
         virtual ~Renderer() = default;
 
         // Renderer-owning thread only; producers submit commands instead.
+        virtual void StageOverlay(OverlayFrame&& frame) = 0;
         virtual void InitializeMaterialSystem(const std::string& hlmsPath) = 0;
         virtual void CreateScene(SceneHandle handle, const std::string& name, std::size_t workerThreads = 0) = 0;
         virtual void DestroyScene(SceneHandle handle) = 0;

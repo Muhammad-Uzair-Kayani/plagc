@@ -90,6 +90,7 @@ namespace plagc
         void SetWorkspaceBindings(WorkspaceHandle, SceneManager&, Camera&) override;
         bool HasScene(const OgreSceneManager&, bool excludeLegacy = false) const;
         bool HasCamera(const Ogre::Camera*, bool excludeLegacy = false) const;
+        std::uint64_t GetWindowWorkspaceRevision() const noexcept { return m_WindowWorkspaceRevision; }
         bool HasEnabledWorkspaces() const;
         void ValidateEnabledWorkspaces();
         void PrepareReflectionFrame(OgreMaterialSystem&);
@@ -97,6 +98,7 @@ namespace plagc
         void ClearLegacyScene();
         void Clear();
     private:
+        std::uint64_t m_WindowWorkspaceRevision = 0;
         OgreWorkspace& RequireWorkspace(WorkspaceHandle) const;
         OgrePipelineDefinition& RequirePipeline(PipelineHandle) const;
         Owner<OgrePipelineDefinition> BuildDefinition(const std::string& name, const PipelineConfig& config, bool privateHDR = false);

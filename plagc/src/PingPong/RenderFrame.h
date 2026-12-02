@@ -9,6 +9,7 @@
 
 namespace plagc
 {
+	struct OverlayFrame;
 	class RenderFrame
 	{
 	public:
@@ -16,6 +17,7 @@ namespace plagc
 		~RenderFrame();
 
 		bool IsEmpty() const noexcept { return m_Size.load(std::memory_order_acquire) == 0; }
+		void SubmitOverlay(OverlayFrame frame);
 		bool PushCommand(Command* command);
 		bool PopCommand(Command*& command);
 		// Compatibility with existing spelling.

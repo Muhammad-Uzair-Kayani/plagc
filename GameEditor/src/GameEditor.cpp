@@ -40,6 +40,10 @@ namespace
             CLIENT_INFO("GameEditor preview scene requested");
         }
     private:
+        void OnUIFrame(plagc::RenderFrame& frame) override
+        {
+            frame.SubmitOverlay(m_EditorUI.BuildFrame());
+        }
         EditorUI m_EditorUI;
     };
 }

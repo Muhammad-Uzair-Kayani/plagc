@@ -32,6 +32,7 @@ namespace plagc
 		void Initialize();
 
 		virtual void OnUpdate();
+        virtual void OnUIFrame(RenderFrame&) {}
 
 
 	protected:

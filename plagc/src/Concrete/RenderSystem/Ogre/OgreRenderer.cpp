@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "OgreRenderer.h"
+#include "OgreOverlay.h"
 #include "RendererBackend.h"
 #include "CompositorSystem.h"
 #include "CommandSystem/CommandAllocator.h"
@@ -163,12 +164,24 @@ namespace plagc
         }
     }
 
+    void OgreRenderer::StageOverlay(OverlayFrame&& frame)
+    {
+        m_PendingOverlay.emplace(std::move(frame));
+    }
+
     void OgreRenderer::OnUpdate()
     {
         ExecuteCommands();
         m_CompositorSystem->ValidateEnabledWorkspaces();
         if (m_MaterialSystem) m_CompositorSystem->PrepareReflectionFrame(static_cast<OgreMaterialSystem&>(*m_MaterialSystem));
+        auto overlay = std::exchange(m_PendingOverlay, std::nullopt);
         if (!m_CompositorSystem->HasEnabledWorkspaces()) return;
+        if (overlay && overlay->atlas && m_MaterialSystem)
+        {
+            if (!m_Overlay) m_Overlay = MakeUnique<OgreOverlay>(*m_Backend);
+            m_Overlay->Update(*overlay, m_CompositorSystem->GetWindowWorkspaceRevision());
+        }
+        else if (m_Overlay) m_Overlay->Hide();
         try { m_Backend->RenderFrame(); }
         catch (...) { m_CompositorSystem->FinishFrame(); throw; }
     }
@@ -185,6 +198,7 @@ namespace plagc
         // discarded commands during teardown.
         Command* command = nullptr;
         while (p_RenderFrame->PopCommand(command)) CommandAllocator::Get().DeAllocate(command);
+        m_Overlay.reset();
         ClearScene();
         if (m_CompositorSystem) m_CompositorSystem->Clear();
         for (auto& scene : m_Scenes) static_cast<OgreSceneManager*>(scene.Manager.get())->m_ActiveRenderer = nullptr;

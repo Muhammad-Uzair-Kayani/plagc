@@ -372,6 +372,7 @@ namespace plagc
                 throw std::invalid_argument("Duplicate or invalid external workspace output");
             channels.push_back(texture->GetOgreTexture());
         }
+        if (!target) ++m_WindowWorkspaceRevision;
         auto* w = m_Compositor->addWorkspace(scene.GetOgreSceneManager(),channels,camera,p.NativeName,false,
             position.value_or(target?0:-1));
         if (!w || !w->isValid()) { if (w) m_Compositor->removeWorkspace(w); throw std::runtime_error("Invalid native workspace"); }

@@ -1,6 +1,8 @@
 #pragma once
 #include "Contracts/RenderSystem/Renderer.h"
 
+#include "Contracts/RenderSystem/OverlayFrame.h"
+#include <optional>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -20,6 +22,7 @@ namespace plagc
     class OgreSceneManager;
     class MaterialSystem;
     class OgreRendererBackend;
+    class OgreOverlay;
     class OgreCompositorSystem;
 
     class OgreRenderer final : public Renderer
@@ -43,6 +46,7 @@ namespace plagc
         void ClearScene() override;
         void OnWindowResize() override;
         void OnUpdate() override;
+        void StageOverlay(OverlayFrame&& frame) override;
 
     private:
 
@@ -58,6 +62,8 @@ namespace plagc
         // Keep the statically installed plugin alive until Root has shut down.
         Owner<OgreRendererBackend> m_Backend;
         Owner<OgreCompositorSystem> m_CompositorSystem;
+        Owner<OgreOverlay> m_Overlay;
+        std::optional<OverlayFrame> m_PendingOverlay;
         // Scene depends on materials; both must die before Ogre Root.
         Owner<MaterialSystem> m_MaterialSystem;
         struct SceneRecord

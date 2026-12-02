@@ -136,6 +136,7 @@ namespace plagc
 				if (m_Running)
 				{
 					m_World.OnUpdate();
+                    OnUIFrame(m_PingPongBuffer.GetWriteIndex());
 					m_Renderer->OnUpdate();
 				}
 			}

@@ -4,6 +4,7 @@
 namespace plagc
 {
     class Renderer;
+    struct OverlayFrame;
     class SceneManager;
     class MaterialSystem;
     class CompositorSystem;
@@ -22,6 +23,7 @@ namespace plagc
         CompositorSystem& GetCompositorSystem() const;
         RendererBackend& GetBackend() const;
         SceneHandle GetActiveScene() const noexcept;
+        void StageOverlay(OverlayFrame&& frame);
         void InitializeMaterialSystem(const std::string& hlmsPath);
         void CreateScene(SceneHandle handle, const std::string& name, std::size_t workerThreads = 0);
         void DestroyScene(SceneHandle handle);

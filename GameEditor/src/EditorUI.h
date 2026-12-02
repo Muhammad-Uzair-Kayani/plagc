@@ -1,4 +1,5 @@
 #pragma once
+#include "Contracts/RenderSystem/OverlayFrame.h"
 
 struct GLFWwindow;
 struct ImGuiContext;
@@ -14,6 +15,9 @@ public:
 
     void Initialize(GLFWwindow* window);
 
+    plagc::OverlayFrame BuildFrame();
 private:
+    std::shared_ptr<const plagc::OverlayAtlas> m_Atlas;
+    int m_ClickCount = 0;
     ImGuiContext* m_Context = nullptr;
 };
