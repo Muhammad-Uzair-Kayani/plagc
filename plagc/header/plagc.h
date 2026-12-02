@@ -22,7 +22,6 @@
 #include "AssetManager/ResourceFactory.h"
 #include "AssetManager/SceneFactory.h"
 #include "AssetManager/SpotLightFactory.h"
-#include "AssetManager/TextureFactory.h"
 #include "AssetManager/UnlitMaterialFactory.h"
 #include "CameraController.h"
 #include "EventSystem/WindowEvent.h"

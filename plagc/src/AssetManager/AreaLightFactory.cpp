@@ -2,7 +2,7 @@
 #include "AreaLightFactory.h"
 #include "SceneFactory.h"
 #include "RenderingValidation.h"
-#include "TextureFactory.h"
+#include "ResourceFactory.h"
 #include "Contracts/RenderSystem/ResourceManager.h"
 namespace plagc
 {
@@ -50,7 +50,7 @@ namespace plagc
     { ValidateAreaLightMode(mode); return Configure(h,[mode](Light& light) { ValidateAreaLightMode(mode); dynamic_cast<AreaLight&>(light).SetMode(mode); }); }
     AssetStateRef AreaLightFactory::SetTexture(AreaLightHandle h, TextureHandle texture)
     {
-        auto state = TextureFactory::Get().GetState(texture);
+        auto state = ResourceFactory::Get().GetResourceState(texture);
         if (!texture || (state != AssetState::Requested && state != AssetState::Loading && state != AssetState::Ready))
             throw std::invalid_argument("Area light mask texture unavailable");
         return Configure(h,[texture](Light& light) {

@@ -10,7 +10,7 @@ namespace plagc
         bool operator==(const MeshHandle&) const = default;
         ResourceHandle AsResource() const noexcept { return m_Value; }
     private:
-        friend class MeshFactory;
+        friend class ResourceFactory;
         explicit MeshHandle(ResourceHandle value) : m_Value(value) {}
         ResourceHandle m_Value = InvalidResource;
     };
@@ -22,7 +22,7 @@ namespace plagc
         bool operator==(const TextureHandle&) const = default;
         ResourceHandle AsResource() const noexcept { return m_Value; }
     private:
-        friend class TextureFactory;
+        friend class ResourceFactory;
         explicit TextureHandle(ResourceHandle value) : m_Value(value) {}
         ResourceHandle m_Value = InvalidResource;
     };

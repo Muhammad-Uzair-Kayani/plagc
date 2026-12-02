@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Contracts/RenderSystem/ResourceManager.h"
-#include "Contracts/RenderSystem/MaterialSystem.h"
+#include "ResourceHandle.h"
 #include "PingPong/RenderFrame.h"
 #include "CommandSystem/CommandAllocator.h"
 #include "AssetState.h"
@@ -34,39 +34,18 @@ namespace plagc
 		// --- 1. Low-Level Asset Creation ---
 		void AddResourceLocation(const std::string& path, const std::string& group = "General", bool recursive = false);
 
-		ResourceHandle CreateMesh(const std::string& name, const std::string& group = "General");
-		ResourceHandle CreateTexture(const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB, TextureKind kind = TextureKind::Texture2D);
-		MaterialHandle CreateMaterial(MaterialType type, const std::string& name);
-
+		MeshHandle CreateMesh(const std::string& name, const std::string& group = "General");
+		TextureHandle CreateTexture(const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB, TextureKind kind = TextureKind::Texture2D);
 		void ReleaseResource(ResourceHandle resource);
-		void DestroyMaterial(MaterialHandle material);
 		AssetState GetResourceState(ResourceHandle resource) const;
-		AssetState GetMaterialState(MaterialHandle material) const;
+        TextureHandle CreateRenderTexture(const std::string& name, const RenderTextureSettings& settings = {});
+        void ReleaseMesh(MeshHandle h) { ReleaseTypedResource(h.AsResource(), false); }
+        AssetState GetResourceState(MeshHandle h) const { return GetTypedResourceState(h.AsResource(), false); }
+        void ReleaseTexture(TextureHandle h) { ReleaseTypedResource(h.AsResource(), true); }
+        AssetState GetResourceState(TextureHandle h) const { return GetTypedResourceState(h.AsResource(), true); }
 
-		void SetMaterialColor(MaterialHandle material, const MaterialColor& color);
-		void SetMaterialTexture(MaterialHandle material, MaterialTexture slot, const std::string& filename);
-        void SetMaterialTexture(MaterialHandle material, MaterialTexture slot, ResourceHandle texture);
-		void SetMaterialRoughness(MaterialHandle material, float roughness);
-		void SetMaterialMetalness(MaterialHandle material, float metalness);
-		void SetMaterialReceiveShadows(MaterialHandle material, bool enabled);
-
-		// --- 2. Predefined Asset Recipes ---
-		MaterialHandle CreatePBRMaterial(
-			const std::string& name,
-			const std::string& albedoTex,
-			const std::string& normalTex = "",
-			const std::string& roughnessTex = "",
-			float roughness = 0.5f,
-			float metalness = 0.0f
-		);
-
-		MaterialHandle CreateUnlitMaterial(const std::string& name, const MaterialColor& color);
-
-	private:
-        friend class MeshFactory;
-        friend class TextureFactory;
+    private:
         friend class CompositorFactory;
-        ResourceHandle CreateRenderTexture(const std::string&, const RenderTextureSettings&);
         void RequireRenderTargetRequest(ResourceHandle) const;
         friend class PBSMaterialFactory;
         friend class UnlitMaterialFactory;
@@ -83,7 +62,6 @@ namespace plagc
 
 		RenderFrame* m_WriteFrame = nullptr;
 		mutable std::mutex m_ResourceMutex;
-		mutable std::mutex m_MaterialMutex;
 		struct ResourceRequest
 		{
 			std::string Key;
@@ -92,13 +70,6 @@ namespace plagc
             TextureKind Kind = TextureKind::Texture2D;
             std::optional<RenderTextureSettings> RenderTarget;
 		};
-		struct MaterialRequest
-		{
-			std::string Name;
-			MaterialType Type;
-			AssetStateRef State;
-		};
 		std::unordered_map<ResourceHandle, ResourceRequest> m_RequestedResources;
-		std::unordered_map<MaterialHandle, MaterialRequest> m_CreatedMaterials;
 	};
 }

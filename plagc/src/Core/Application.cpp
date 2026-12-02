@@ -12,8 +12,6 @@
 #include "AssetManager/PointLightFactory.h"
 #include "AssetManager/SpotLightFactory.h"
 #include "AssetManager/AreaLightFactory.h"
-#include "AssetManager/MeshFactory.h"
-#include "AssetManager/TextureFactory.h"
 #include "CommandSystem/CommandAllocator.h"
 
 
@@ -65,8 +63,6 @@ namespace plagc
 		PointLightFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 		SpotLightFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 		AreaLightFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
-		MeshFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
-		TextureFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 
 	}
 
@@ -79,8 +75,6 @@ namespace plagc
 		// Renderer discards queued commands and destroys scenes, materials and resources.
 		m_Renderer.reset();
 		m_World.Shutdown();
-		TextureFactory::Get().Shutdown();
-		MeshFactory::Get().Shutdown();
 		AreaLightFactory::Get().Shutdown();
 		SpotLightFactory::Get().Shutdown();
 		PointLightFactory::Get().Shutdown();

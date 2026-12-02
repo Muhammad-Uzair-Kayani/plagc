@@ -27,7 +27,7 @@ namespace
 
             auto& scenes = plagc::SceneFactory::Get();
             const auto scene = scenes.CreateScene("GameEditor.Preview", 1);
-            scenes.CreateMeshItem(scene, "PreviewCube", mesh, material.AsMaterial());
+            scenes.CreateMeshItem(scene, "PreviewCube", mesh.AsResource(), material.AsMaterial());
 
             const auto camera = scenes.CreateCamera(scene, "PreviewCamera", 60.0f, 0.1f, 100.0f);
             scenes.SetCameraTransform(scene, camera, { 4.0f, 3.0f, 8.0f }, { -4.0f, -3.0f, -8.0f });

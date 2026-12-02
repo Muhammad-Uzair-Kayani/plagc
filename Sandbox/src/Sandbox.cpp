@@ -42,7 +42,7 @@ namespace
             auto& resources = ResourceFactory::Get();
             resources.InitializeMaterialSystem("Media");
             resources.AddResourceLocation("Media/packs/DebugPack", "Sandbox.Meshes");
-            m_Mesh = resources.CreateMesh("Cube_d.mesh", "Sandbox.Meshes");
+            m_Mesh = resources.CreateMesh("Cube_d.mesh", "Sandbox.Meshes").AsResource();
             Watch("debug cube mesh", [this] { return ResourceFactory::Get().GetResourceState(m_Mesh); });
             if (UsesHDR() || NeedsFixtures())
                 resources.AddResourceLocation("rendering_media/HDR", "PLAGC_HDR");
@@ -98,7 +98,7 @@ namespace
 
         void TrackTexture(const char* label, TextureHandle texture)
         {
-            Watch(label, [=] { return TextureFactory::Get().GetState(texture); });
+            Watch(label, [=] { return ResourceFactory::Get().GetResourceState(texture); });
         }
 
         void AddOgreLocation(const char* relative, const char* group)
@@ -114,8 +114,8 @@ namespace
             auto& resources=ResourceFactory::Get();
             resources.AddResourceLocation("rendering_media/SandboxTests", "Sandbox.Fixtures");
             if (Is("raster") || Is("vct-raster"))
-                TrackTexture("HDR capture shaders",TextureFactory::Get().CreateLookupTexture(
-                    "PLAGC_LUTIdentity.png","PLAGC_HDR"));
+                TrackTexture("HDR capture shaders",ResourceFactory::Get().CreateTexture(
+                    "PLAGC_LUTIdentity.png","PLAGC_HDR",TextureUsage::Linear,TextureKind::Lookup2D));
             if (Is("raster") || Is("vct-raster"))
                 resources.AddResourceLocation("rendering_media/SandboxTests/Raster", "Sandbox.Fixtures");
             InitialiseTestMedia("Sandbox.Fixtures");
@@ -133,7 +133,7 @@ namespace
         {
             // File-backed loads initialize their Ogre resource group and parse its scripts.
             ResourceFactory::Get().AddResourceLocation("rendering_media/SandboxTests/Probe",group);
-            TrackTexture(group,TextureFactory::Get().CreateLookupTexture("FixtureProbe.png",group));
+            TrackTexture(group,ResourceFactory::Get().CreateTexture("FixtureProbe.png",group,TextureUsage::Linear,TextureKind::Lookup2D));
         }
 
         SceneMeshHandles Place(SceneHandle scene, const char* name, MaterialHandle material,
@@ -223,7 +223,7 @@ namespace
                 Watch("area mode",areas.SetMode(m_Area,Is("ltc")?AreaLightMode::LTC:AreaLightMode::Approximate));
                 if (Is("area")) {
                     ResourceFactory::Get().AddResourceLocation("rendering_media/HDR","Sandbox.AreaMask");
-                    const auto mask=TextureFactory::Get().CreateTexture("PLAGC_LUT16.png","Sandbox.AreaMask",TextureUsage::Linear);
+                    const auto mask=ResourceFactory::Get().CreateTexture("PLAGC_LUT16.png","Sandbox.AreaMask",TextureUsage::Linear);
                     Watch("area texture mask",areas.SetTexture(m_Area,mask));
                 }
             }
@@ -314,12 +314,11 @@ namespace
         void ConfigureResourceSamples()
         {
             auto& resources=ResourceFactory::Get();
-            auto& textures=TextureFactory::Get();
             auto& pbs=PBSMaterialFactory::Get();
             resources.AddResourceLocation("rendering_media/SandboxTests/Textures","Sandbox.Textures");
-            m_Checker=textures.CreateTexture("Checker.png","Sandbox.Textures");
-            m_Cube=textures.CreateCubemap("ColorCube.dds","Sandbox.Textures");
-            m_Array=textures.CreateTextureArray("ColorArray.dds","Sandbox.Textures");
+            m_Checker=resources.CreateTexture("Checker.png","Sandbox.Textures");
+            m_Cube=resources.CreateTexture("ColorCube.dds","Sandbox.Textures",TextureUsage::Linear,TextureKind::Cubemap);
+            m_Array=resources.CreateTexture("ColorArray.dds","Sandbox.Textures",TextureUsage::ColorSRGB,TextureKind::Texture2DArray);
             TrackTexture("pooled texture",m_Checker);
             TrackTexture("cubemap texture",m_Cube);
             TrackTexture("texture array",m_Array);
@@ -376,7 +375,7 @@ namespace
                 hdr.Cinematic.LensDistortion=0.04f;
                 hdr.Cinematic.GaussianBlurRadius=0.5f;
                 hdr.Cinematic.RadialBlurStrength=0.025f;
-                hdr.Cinematic.ColorLUT=TextureFactory::Get().CreateLookupTexture("PLAGC_LUT16.png","PLAGC_HDR");
+                hdr.Cinematic.ColorLUT=ResourceFactory::Get().CreateTexture("PLAGC_LUT16.png","PLAGC_HDR",TextureUsage::Linear,TextureKind::Lookup2D);
                 TrackTexture("cinematic LUT",hdr.Cinematic.ColorLUT);
             }
             return pipeline;
@@ -386,7 +385,7 @@ namespace
         {
             auto& compositor=CompositorFactory::Get();
             auto& scenes=SceneFactory::Get();
-            auto& textures=TextureFactory::Get();
+            auto& textures=ResourceFactory::Get();
 
             if (Is("script-outputs")) {
                 PipelineConfig script;
@@ -531,8 +530,8 @@ namespace
                     Watch("manual field update",config.UpdateIrradianceField(m_Scene,2));
                 } else if (Is("resources")) {
                     for (const auto texture:{m_Checker,m_Cube,m_Array}) {
-                        TextureFactory::Get().ReleaseTexture(texture);
-                        Watch("texture reclamation",[=] { return TextureFactory::Get().GetState(texture); },AssetState::Unloaded);
+                        ResourceFactory::Get().ReleaseTexture(texture);
+                        Watch("texture reclamation",[=] { return ResourceFactory::Get().GetResourceState(texture); },AssetState::Unloaded);
                     }
                 } else if (Is("materials")) {
                     ResourceFactory::Get().AddResourceLocation("RenderingTestOutput","Sandbox.MaterialRoundTrip");
