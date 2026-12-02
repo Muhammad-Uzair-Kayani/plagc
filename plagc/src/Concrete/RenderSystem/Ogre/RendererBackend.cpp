@@ -80,7 +80,12 @@ namespace plagc
     {
         if (!m_Root->renderOneFrame()) throw std::runtime_error("Ogre renderOneFrame failed");
     }
-    void OgreRendererBackend::OnWindowResize() { m_RenderWindow->windowMovedOrResized(); }
+
+    void OgreRendererBackend::OnWindowResize()
+    { 
+        m_RenderWindow->windowMovedOrResized();
+    }
+
     void OgreRendererBackend::SetVSync(bool enabled) { m_RenderWindow->setVSync(enabled, 1); }
     bool OgreRendererBackend::GetVSync() const { return m_RenderWindow->getVSync(); }
     void OgreRendererBackend::SetResolution(std::uint32_t width, std::uint32_t height)

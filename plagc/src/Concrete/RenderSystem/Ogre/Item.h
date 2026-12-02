@@ -9,6 +9,7 @@ namespace plagc
     {
     public:
         OgreItem(Ogre::Item* item, Ogre::SceneManager* scene) : m_Item(item), m_Scene(scene) {}
+        
         void SetMaterial(Material& material) override;
         void SetSubMaterial(std::size_t subItemIndex, Material& material) override;
         void SetCastShadows(bool enabled) override;
@@ -22,7 +23,9 @@ namespace plagc
 
         Ogre::Item* GetOgreItem() const { return m_Item; }
         Ogre::SceneManager* GetOgreSceneManager() const { return m_Scene; }
+
     private:
+
         Ogre::Item* m_Item;
         Ogre::SceneManager* m_Scene;
     };

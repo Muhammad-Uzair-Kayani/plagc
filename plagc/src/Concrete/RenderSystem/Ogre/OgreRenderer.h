@@ -35,11 +35,13 @@ namespace plagc
         void DestroyScene(SceneHandle handle) override;
         void SetActiveScene(SceneHandle handle) override;
         void SetActiveScene(SceneHandle handle, const std::string& cameraName, const WorkspaceConfig& config = {}) override;
+
         SceneHandle GetActiveScene() const noexcept override { return m_ActiveSceneHandle; }
         SceneManager& GetSceneManager(SceneHandle handle) override;
         MaterialSystem& GetMaterialSystem() override;
         RendererBackend& GetBackend() override;
         CompositorSystem& GetCompositorSystem() override;
+        
         void SetScene(const std::string& cameraName, const WorkspaceConfig& config = {}) override;
         void SetScene(SceneManager& scene, Camera& camera) override;
         void SetScene(SceneManager& scene, Camera& camera, const WorkspaceConfig& config) override;
@@ -51,19 +53,24 @@ namespace plagc
     private:
 
         void ExecuteCommands();
+        
         friend class OgreSceneManager;
         explicit OgreRenderer(Window* window, RenderFrame* frame);
+        
         void BeforeDestroyLight(const OgreSceneManager&, SceneLightHandle);
         void BeforeDestroyCamera(Ogre::Camera* camera);
         void Shutdown();
+        
         friend class RendererBuilder;
 
     private:
+        
         // Keep the statically installed plugin alive until Root has shut down.
         Owner<OgreRendererBackend> m_Backend;
         Owner<OgreCompositorSystem> m_CompositorSystem;
         Owner<OgreOverlay> m_Overlay;
         std::optional<OverlayFrame> m_PendingOverlay;
+        
         // Scene depends on materials; both must die before Ogre Root.
         Owner<MaterialSystem> m_MaterialSystem;
         struct SceneRecord
@@ -72,6 +79,7 @@ namespace plagc
             std::string Name;
             Owner<SceneManager> Manager;
         };
+
         std::vector<SceneRecord> m_Scenes;
         SceneHandle m_ActiveSceneHandle = InvalidScene;
         OgreSceneManager* m_ActiveScene = nullptr;
