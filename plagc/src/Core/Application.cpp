@@ -1,12 +1,11 @@
 #include "pch.h"
 #include "Application.h"
 #include "Config.h"
-#include "AssetManager/ResourceFactory.h"
+#include "Contracts/RenderSystem/ResourceManager.h"
 #include "AssetManager/SceneFactory.h"
 #include "AssetManager/CompositorFactory.h"
 #include "AssetManager/RenderingConfiguration.h"
-#include "AssetManager/PBSMaterialFactory.h"
-#include "AssetManager/UnlitMaterialFactory.h"
+#include "Contracts/RenderSystem/MaterialSystem.h"
 #include "AssetManager/CameraFactory.h"
 #include "AssetManager/DirectionalLightFactory.h"
 #include "AssetManager/PointLightFactory.h"
@@ -52,12 +51,9 @@ namespace plagc
 			.ReadIndex(&m_PingPongBuffer.GetReadIndex())
 			.Build();
 
-		ResourceFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 		SceneFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 		CompositorFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 		RenderingConfiguration::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
-		PBSMaterialFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
-		UnlitMaterialFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 		CameraFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 		DirectionalLightFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
 		PointLightFactory::Get().Initialize(m_PingPongBuffer.GetWriteIndex());
@@ -80,12 +76,9 @@ namespace plagc
 		PointLightFactory::Get().Shutdown();
 		DirectionalLightFactory::Get().Shutdown();
 		CameraFactory::Get().Shutdown();
-		UnlitMaterialFactory::Get().Shutdown();
-		PBSMaterialFactory::Get().Shutdown();
 		RenderingConfiguration::Get().Shutdown();
 		CompositorFactory::Get().Shutdown();
 		SceneFactory::Get().Shutdown();
-		ResourceFactory::Get().Shutdown();
 		CommandAllocator::Shutdown();
 		m_Shutdown = true;
 		CORE_TRACE("Shutting Down Application");

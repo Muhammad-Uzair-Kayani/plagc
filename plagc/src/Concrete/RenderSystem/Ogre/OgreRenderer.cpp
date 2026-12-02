@@ -32,18 +32,10 @@ namespace plagc
     RendererBackend& OgreRenderer::GetBackend() { return *m_Backend; }
     CompositorSystem& OgreRenderer::GetCompositorSystem() { return *m_CompositorSystem; }
 
-    void OgreRenderer::InitializeMaterialSystem(const std::string& hlmsPath)
-    {
-        if (!m_Backend) throw std::logic_error("Renderer is not initialized");
-        if (m_MaterialSystem) throw std::logic_error("Material system is already initialized");
-        if (m_ActiveScene) throw std::logic_error("Clear the external scene before initializing materials");
-        m_MaterialSystem = CreateMaterialSystem(hlmsPath);
-    }
-
     MaterialSystem& OgreRenderer::GetMaterialSystem()
     {
-        if (!m_MaterialSystem) throw std::logic_error("Render material system is not initialized");
-        return *m_MaterialSystem;
+        if (!MaterialSystem::Get().IsInitialized()) throw std::logic_error("Render material system is not initialized");
+        return MaterialSystem::Get();
     }
 
     void OgreRenderer::CreateScene(SceneHandle handle, const std::string& name, std::size_t workerThreads)
@@ -109,7 +101,7 @@ namespace plagc
     void OgreRenderer::SetScene(SceneManager& scene, Camera& camera, const WorkspaceConfig& config)
     {
         auto it = std::find_if(m_Scenes.begin(), m_Scenes.end(), [&scene](const SceneRecord& record) { return record.Manager.get() == &scene; });
-        if (m_MaterialSystem && it == m_Scenes.end())
+        if (MaterialSystem::Get().IsInitialized() && it == m_Scenes.end())
             throw std::invalid_argument("Use a renderer-owned scene with the render context");
         const SceneHandle handle = it == m_Scenes.end() ? InvalidScene : it->Handle;
         auto* ogreScene = dynamic_cast<OgreSceneManager*>(&scene);
@@ -173,10 +165,10 @@ namespace plagc
     {
         ExecuteCommands();
         m_CompositorSystem->ValidateEnabledWorkspaces();
-        if (m_MaterialSystem) m_CompositorSystem->PrepareReflectionFrame(static_cast<OgreMaterialSystem&>(*m_MaterialSystem));
+        if (MaterialSystem::Get().IsInitialized()) m_CompositorSystem->PrepareReflectionFrame(static_cast<OgreMaterialSystem&>(MaterialSystem::Get()));
         auto overlay = std::exchange(m_PendingOverlay, std::nullopt);
         if (!m_CompositorSystem->HasEnabledWorkspaces()) return;
-        if (overlay && overlay->atlas && m_MaterialSystem)
+        if (overlay && overlay->atlas && MaterialSystem::Get().IsInitialized())
         {
             if (!m_Overlay) m_Overlay = MakeUnique<OgreOverlay>(*m_Backend);
             m_Overlay->Update(*overlay, m_CompositorSystem->GetWindowWorkspaceRevision());
@@ -204,7 +196,7 @@ namespace plagc
         for (auto& scene : m_Scenes) static_cast<OgreSceneManager*>(scene.Manager.get())->m_ActiveRenderer = nullptr;
         m_Scenes.clear();
         m_CompositorSystem.reset();
-        m_MaterialSystem.reset();
+        MaterialSystem::Shutdown();
         ResourceManager::Shutdown();
         m_Backend.reset();
     }

@@ -32,7 +32,7 @@
 
 namespace plagc
 {
-	OgreMaterialSystem::OgreMaterialSystem(const std::string& hlmsPath)
+	void OgreMaterialSystem::InitializeBackend(const std::string& hlmsPath)
 	{
 		namespace fs = std::filesystem;
 

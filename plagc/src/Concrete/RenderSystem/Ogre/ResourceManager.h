@@ -23,7 +23,7 @@ namespace plagc
     public:
         ~OgreResourceManager() override;
 
-        void AddResourceLocation(const std::string& path, const std::string& group = "General", bool recursive = false) override;
+        void RegisterResourceLocation(const std::string& path, const std::string& group = "General", bool recursive = false) override;
 
         ResourceHandle LoadMesh(ResourceHandle handle, const std::string& name, const std::string& group = "General") override;
         ResourceHandle LoadTexture(ResourceHandle handle, const std::string& name, const std::string& group = "General", TextureUsage usage = TextureUsage::ColorSRGB, TextureKind kind = TextureKind::Texture2D) override;
@@ -36,7 +36,7 @@ namespace plagc
         ResourceHandle GetMesh(const std::string& name, const std::string& group = "General") const override;
         ResourceHandle GetTexture(const std::string& name, const std::string& group = "General") const override;
         bool HasResource(ResourceHandle handle) const override;
-        void ReleaseResource(ResourceHandle handle) override;
+        void UnloadResource(ResourceHandle handle) override;
 
         Mesh* GetMesh(ResourceHandle handle) const override;
         Texture* GetTexture(ResourceHandle handle) const override;

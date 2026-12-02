@@ -30,7 +30,6 @@ namespace plagc
     public:
         ~OgreRenderer() override;
 
-        void InitializeMaterialSystem(const std::string& hlmsPath) override;
         void CreateScene(SceneHandle handle, const std::string& name, std::size_t workerThreads = 0) override;
         void DestroyScene(SceneHandle handle) override;
         void SetActiveScene(SceneHandle handle) override;
@@ -72,7 +71,6 @@ namespace plagc
         std::optional<OverlayFrame> m_PendingOverlay;
         
         // Scene depends on materials; both must die before Ogre Root.
-        Owner<MaterialSystem> m_MaterialSystem;
         struct SceneRecord
         {
             SceneHandle Handle;

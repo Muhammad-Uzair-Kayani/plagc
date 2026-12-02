@@ -3,6 +3,11 @@
 #include "Contracts/RenderSystem/Material.h"
 #include "Contracts/RenderSystem/Light.h"
 
+#include "AssetManager/MaterialHandle.h"
+#include "AssetManager/ResourceHandle.h"
+#include "AssetManager/AssetState.h"
+#include <mutex>
+#include <unordered_map>
 #include <cstdint>
 #include <string>
 #include <stdexcept>
@@ -12,6 +17,12 @@ namespace plagc
 	class MaterialSystem
 	{
 	public:
+        static MaterialSystem& Get();
+        static void Shutdown();
+        void Initialize(const std::string& hlmsPath);
+        bool IsInitialized() const noexcept { return m_Initialized; }
+
+        // Renderer-side execution after HLMS initialization.
 		virtual ~MaterialSystem() = default;
 
 		virtual MaterialHandle RegisterMaterial( MaterialHandle handle, MaterialType type, const std::string& name) = 0;
@@ -31,7 +42,10 @@ namespace plagc
         virtual Material* GetMaterial(MaterialHandle handle) const = 0;
         virtual void SetAreaLightShading(const AreaLightShadingSettings&) = 0;
 
+    private:
+        virtual void InitializeBackend(const std::string& hlmsPath) = 0;
+        bool m_Initialized = false;
 	};
 
-    Owner<MaterialSystem> CreateMaterialSystem(const std::string& hlmsPath);
+
 }

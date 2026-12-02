@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "RenderingConfiguration.h"
 #include "SceneFactory.h"
-#include "PBSMaterialFactory.h"
+#include "Contracts/RenderSystem/MaterialSystem.h"
 #include "CommandSystem/RenderingConfigurationCommands.h"
 #include "CommandSystem/CompositorCommands.h"
 #include "CommandSystem/CommandAllocator.h"
@@ -140,16 +140,14 @@ namespace plagc
     { std::lock_guard lock(m_Mutex); RequireProbe(h); auto state=NewRequest(); Submit<ReflectionProbeCommand>(h,ReflectionProbeCommand::Action::Update,std::string{},ReflectionProbeSettings{},true,state); return state; }
     AssetStateRef RenderingConfiguration::AssignMaterialReflectionProbe(PBSMaterialHandle material,ReflectionProbeHandle probe)
     {
-        auto state=PBSMaterialFactory::Get().GetState(material);
-        if (!material || (state!=AssetState::Requested && state!=AssetState::Loading && state!=AssetState::Ready))
+        if (!material)
             throw std::invalid_argument("PBS material unavailable");
         std::lock_guard lock(m_Mutex); RequireProbe(probe);
         auto ticket=NewRequest(); Submit<MaterialReflectionCommand>(probe.GetScene(),material,probe.AsSceneProbe(),false,ticket); return ticket;
     }
     AssetStateRef RenderingConfiguration::ClearMaterialReflectionProbe(SceneHandle scene,PBSMaterialHandle material)
     {
-        RequireScene(scene); auto state=PBSMaterialFactory::Get().GetState(material);
-        if (!material || (state!=AssetState::Requested && state!=AssetState::Loading && state!=AssetState::Ready))
+        RequireScene(scene); if (!material)
             throw std::invalid_argument("PBS material unavailable");
         auto ticket=NewRequest(); Submit<MaterialReflectionCommand>(scene,material,SceneReflectionProbeHandle{},true,ticket); return ticket;
     }

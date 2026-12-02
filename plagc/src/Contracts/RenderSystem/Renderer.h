@@ -24,7 +24,6 @@ namespace plagc
 
         // Renderer-owning thread only; producers submit commands instead.
         virtual void StageOverlay(OverlayFrame&& frame) = 0;
-        virtual void InitializeMaterialSystem(const std::string& hlmsPath) = 0;
         virtual void CreateScene(SceneHandle handle, const std::string& name, std::size_t workerThreads = 0) = 0;
         virtual void DestroyScene(SceneHandle handle) = 0;
         // Selection alone does not create a camera or a compositor workspace.

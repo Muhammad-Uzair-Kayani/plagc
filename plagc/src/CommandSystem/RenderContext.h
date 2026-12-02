@@ -24,7 +24,6 @@ namespace plagc
         RendererBackend& GetBackend() const;
         SceneHandle GetActiveScene() const noexcept;
         void StageOverlay(OverlayFrame&& frame);
-        void InitializeMaterialSystem(const std::string& hlmsPath);
         void CreateScene(SceneHandle handle, const std::string& name, std::size_t workerThreads = 0);
         void DestroyScene(SceneHandle handle);
         void SetActiveScene(SceneHandle handle);

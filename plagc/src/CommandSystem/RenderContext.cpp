@@ -13,7 +13,6 @@ namespace plagc
     RendererBackend& RenderContext::GetBackend() const { return m_Renderer.GetBackend(); }
     SceneHandle RenderContext::GetActiveScene() const noexcept { return m_Renderer.GetActiveScene(); }
     void RenderContext::StageOverlay(OverlayFrame&& frame) { m_Renderer.StageOverlay(std::move(frame)); }
-    void RenderContext::InitializeMaterialSystem(const std::string& hlmsPath) { m_Renderer.InitializeMaterialSystem(hlmsPath); }
     void RenderContext::CreateScene(SceneHandle handle, const std::string& name, std::size_t workerThreads)
     { m_Renderer.CreateScene(handle, name, workerThreads); }
     void RenderContext::DestroyScene(SceneHandle handle) { m_Renderer.DestroyScene(handle); }

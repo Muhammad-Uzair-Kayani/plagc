@@ -39,11 +39,11 @@ namespace
                 throw std::invalid_argument("Unknown PLAGC_RENDER_TEST case: " + m_Case);
 
             CLIENT_INFO("Rendering test: {}", m_Case);
-            auto& resources = ResourceFactory::Get();
-            resources.InitializeMaterialSystem("Media");
+            auto& resources = ResourceManager::Get();
+            MaterialSystem::Get().InitializeMaterialSystem("Media");
             resources.AddResourceLocation("Media/packs/DebugPack", "Sandbox.Meshes");
             m_Mesh = resources.CreateMesh("Cube_d.mesh", "Sandbox.Meshes").AsResource();
-            Watch("debug cube mesh", [this] { return ResourceFactory::Get().GetResourceState(m_Mesh); });
+            Watch("debug cube mesh", [this] { return ResourceManager::Get().GetResourceState(m_Mesh); });
             if (UsesHDR() || NeedsFixtures())
                 resources.AddResourceLocation("rendering_media/HDR", "PLAGC_HDR");
 
@@ -98,7 +98,7 @@ namespace
 
         void TrackTexture(const char* label, TextureHandle texture)
         {
-            Watch(label, [=] { return ResourceFactory::Get().GetResourceState(texture); });
+            Watch(label, [=] { return ResourceManager::Get().GetResourceState(texture); });
         }
 
         void AddOgreLocation(const char* relative, const char* group)
@@ -106,15 +106,15 @@ namespace
             const auto directory = m_OgreTestMedia / relative;
             if (!fs::is_directory(directory))
                 throw std::runtime_error("Missing Ogre test media directory: " + directory.string());
-            ResourceFactory::Get().AddResourceLocation(directory.string(), group);
+            ResourceManager::Get().AddResourceLocation(directory.string(), group);
         }
 
         void RegisterFixtures()
         {
-            auto& resources=ResourceFactory::Get();
+            auto& resources=ResourceManager::Get();
             resources.AddResourceLocation("rendering_media/SandboxTests", "Sandbox.Fixtures");
             if (Is("raster") || Is("vct-raster"))
-                TrackTexture("HDR capture shaders",ResourceFactory::Get().CreateTexture(
+                TrackTexture("HDR capture shaders",ResourceManager::Get().CreateTexture(
                     "PLAGC_LUTIdentity.png","PLAGC_HDR",TextureUsage::Linear,TextureKind::Lookup2D));
             if (Is("raster") || Is("vct-raster"))
                 resources.AddResourceLocation("rendering_media/SandboxTests/Raster", "Sandbox.Fixtures");
@@ -132,8 +132,8 @@ namespace
         void InitialiseTestMedia(const char* group)
         {
             // File-backed loads initialize their Ogre resource group and parse its scripts.
-            ResourceFactory::Get().AddResourceLocation("rendering_media/SandboxTests/Probe",group);
-            TrackTexture(group,ResourceFactory::Get().CreateTexture("FixtureProbe.png",group,TextureUsage::Linear,TextureKind::Lookup2D));
+            ResourceManager::Get().AddResourceLocation("rendering_media/SandboxTests/Probe",group);
+            TrackTexture(group,ResourceManager::Get().CreateTexture("FixtureProbe.png",group,TextureUsage::Linear,TextureKind::Lookup2D));
         }
 
         SceneMeshHandles Place(SceneHandle scene, const char* name, MaterialHandle material,
@@ -148,9 +148,9 @@ namespace
 
         PBSMaterialHandle Surface(const char* name, MaterialColor color, float roughness, float metalness)
         {
-            auto& pbs=PBSMaterialFactory::Get();
-            const auto material=pbs.CreateMaterial(name);
-            Watch(name,[=] { return PBSMaterialFactory::Get().GetState(material); });
+            auto& pbs=MaterialSystem::Get();
+            const auto material=pbs.CreatePBSMaterial(name);
+            Watch(name,[=] { return MaterialSystem::Get().GetState(material); });
             Watch("PBS color",pbs.SetColor(material,color));
             Watch("PBS roughness",pbs.SetRoughness(material,roughness));
             Watch("PBS metalness",pbs.SetMetalness(material,metalness));
@@ -170,7 +170,7 @@ namespace
             m_Metal=Surface("Sandbox.Metal",{0.78f,0.65f,0.32f,1},0.15f,0.9f);
             const auto wall=Surface("Sandbox.Wall",{0.22f,0.32f,0.45f,1},0.75f,0);
             const auto marker=Surface("Sandbox.Emissive",{0.25f,0.65f,0.9f,1},0.4f,0);
-            Watch("emissive PBS",PBSMaterialFactory::Get().SetEmissiveColor(marker,{2,4,7,1}));
+            Watch("emissive PBS",MaterialSystem::Get().SetEmissiveColor(marker,{2,4,7,1}));
             m_Floor=Place(m_Scene,"Floor",floor.AsMaterial(),{0,-1.3f,0},{6,0.25f,6});
             m_Wall=Place(m_Scene,"BackWall",wall.AsMaterial(),{0,1,-4.5f},{6,2,0.25f});
             m_Orbit=Place(m_Scene,"OrbitMetal",m_Metal.AsMaterial(),{2.5f,0,0},{0.65f,0.65f,0.65f},!Is("shadows"));
@@ -222,8 +222,8 @@ namespace
                 Watch("area dimensions",areas.SetSize(m_Area,3,1));
                 Watch("area mode",areas.SetMode(m_Area,Is("ltc")?AreaLightMode::LTC:AreaLightMode::Approximate));
                 if (Is("area")) {
-                    ResourceFactory::Get().AddResourceLocation("rendering_media/HDR","Sandbox.AreaMask");
-                    const auto mask=ResourceFactory::Get().CreateTexture("PLAGC_LUT16.png","Sandbox.AreaMask",TextureUsage::Linear);
+                    ResourceManager::Get().AddResourceLocation("rendering_media/HDR","Sandbox.AreaMask");
+                    const auto mask=ResourceManager::Get().CreateTexture("PLAGC_LUT16.png","Sandbox.AreaMask",TextureUsage::Linear);
                     Watch("area texture mask",areas.SetTexture(m_Area,mask));
                 }
             }
@@ -240,7 +240,7 @@ namespace
         void ConfigureFeature()
         {
             auto& config=RenderingConfiguration::Get();
-            auto& pbs=PBSMaterialFactory::Get();
+            auto& pbs=MaterialSystem::Get();
             if (Is("refraction")) {
                 auto glass=Surface("Sandbox.Glass",{0.35f,0.62f,0.73f,1},0.15f,0);
                 Watch("PBS refraction",pbs.SetRefraction(glass,0.30f,0.2f));
@@ -296,25 +296,25 @@ namespace
 
         void ConfigureMaterialSamples()
         {
-            auto& pbs=PBSMaterialFactory::Get();
-            auto& unlit=UnlitMaterialFactory::Get();
+            auto& pbs=MaterialSystem::Get();
+            auto& unlit=MaterialSystem::Get();
             const auto clone=pbs.CloneMaterial(m_Metal,"Sandbox.PBSClone");
-            Watch("PBS clone",[=] { return PBSMaterialFactory::Get().GetState(clone); });
+            Watch("PBS clone",[=] { return MaterialSystem::Get().GetState(clone); });
             Watch("PBS clear coat",pbs.SetClearCoat(clone,0.7f,0.28f));
             AlphaTestSettings alpha;
             alpha.Compare=MaterialCompare::Greater;
             alpha.Coverage=AlphaToCoverage::MSAAOnly;
             Watch("PBS alpha state",pbs.SetAlphaTest(clone,alpha));
             Place(m_Scene,"PBSClone",clone.AsMaterial(),{-2.2f,0,0},{0.6f,0.6f,0.6f});
-            m_Unlit=unlit.CreateMaterial("Sandbox.Unlit");
+            m_Unlit=unlit.CreateUnlitMaterial("Sandbox.Unlit");
             Watch("unlit color",unlit.SetColor(m_Unlit,{0.22f,0.74f,0.88f,1}));
             m_MaterialSample=Place(m_Scene,"UnlitSample",m_Unlit.AsMaterial(),{0,0,0},{0.6f,0.6f,0.6f},false);
         }
 
         void ConfigureResourceSamples()
         {
-            auto& resources=ResourceFactory::Get();
-            auto& pbs=PBSMaterialFactory::Get();
+            auto& resources=ResourceManager::Get();
+            auto& pbs=MaterialSystem::Get();
             resources.AddResourceLocation("rendering_media/SandboxTests/Textures","Sandbox.Textures");
             m_Checker=resources.CreateTexture("Checker.png","Sandbox.Textures");
             m_Cube=resources.CreateTexture("ColorCube.dds","Sandbox.Textures",TextureUsage::Linear,TextureKind::Cubemap);
@@ -375,7 +375,7 @@ namespace
                 hdr.Cinematic.LensDistortion=0.04f;
                 hdr.Cinematic.GaussianBlurRadius=0.5f;
                 hdr.Cinematic.RadialBlurStrength=0.025f;
-                hdr.Cinematic.ColorLUT=ResourceFactory::Get().CreateTexture("PLAGC_LUT16.png","PLAGC_HDR",TextureUsage::Linear,TextureKind::Lookup2D);
+                hdr.Cinematic.ColorLUT=ResourceManager::Get().CreateTexture("PLAGC_LUT16.png","PLAGC_HDR",TextureUsage::Linear,TextureKind::Lookup2D);
                 TrackTexture("cinematic LUT",hdr.Cinematic.ColorLUT);
             }
             return pipeline;
@@ -385,7 +385,7 @@ namespace
         {
             auto& compositor=CompositorFactory::Get();
             auto& scenes=SceneFactory::Get();
-            auto& textures=ResourceFactory::Get();
+            auto& textures=ResourceManager::Get();
 
             if (Is("script-outputs")) {
                 PipelineConfig script;
@@ -426,8 +426,8 @@ namespace
                     const auto target=textures.CreateRenderTexture("Sandbox.Offscreen",{512,512});
                     TrackTexture("offscreen target",target);
                     m_Secondary=compositor.CreateWorkspace(m_Pipeline,second,camera,true,target);
-                    auto& unlit=UnlitMaterialFactory::Get();
-                    const auto screen=unlit.CreateMaterial("Sandbox.OffscreenScreen");
+                    auto& unlit=MaterialSystem::Get();
+                    const auto screen=unlit.CreateUnlitMaterial("Sandbox.OffscreenScreen");
                     Watch("display render target",unlit.SetTextureLayer(screen,0,target));
                     Place(m_Scene,"OffscreenScreen",screen.AsMaterial(),{2.4f,0.5f,-2.8f},{1.4f,1,0.05f},false);
                 }
@@ -510,11 +510,11 @@ namespace
                     Watch("invalidate raster field",config.InvalidateIrradianceField(m_Scene));
                 } else if (Is("materials")) {
                     fs::create_directories("RenderingTestOutput");
-                    Watch("export PBS material",PBSMaterialFactory::Get().SaveMaterialJSON(m_Metal,"RenderingTestOutput/PBS.json"));
-                    Watch("export unlit material",UnlitMaterialFactory::Get().SaveMaterialJSON(m_Unlit,"RenderingTestOutput/Unlit.json"));
+                    Watch("export PBS material",MaterialSystem::Get().SaveMaterialJSON(m_Metal,"RenderingTestOutput/PBS.json"));
+                    Watch("export unlit material",MaterialSystem::Get().SaveMaterialJSON(m_Unlit,"RenderingTestOutput/Unlit.json"));
                 } else if (Is("resources")) {
-                    Watch("detach pooled base color",PBSMaterialFactory::Get().RemoveTexture(m_Metal,MaterialTexture::BaseColor));
-                    Watch("detach reflection cubemap",PBSMaterialFactory::Get().RemoveTexture(m_Metal,MaterialTexture::Reflection));
+                    Watch("detach pooled base color",MaterialSystem::Get().RemoveTexture(m_Metal,MaterialTexture::BaseColor));
+                    Watch("detach reflection cubemap",MaterialSystem::Get().RemoveTexture(m_Metal,MaterialTexture::Reflection));
                 } else m_Done=true;
             } else if (m_Step == 2) {
                 if (Is("shadows")) {
@@ -530,15 +530,15 @@ namespace
                     Watch("manual field update",config.UpdateIrradianceField(m_Scene,2));
                 } else if (Is("resources")) {
                     for (const auto texture:{m_Checker,m_Cube,m_Array}) {
-                        ResourceFactory::Get().ReleaseTexture(texture);
-                        Watch("texture reclamation",[=] { return ResourceFactory::Get().GetResourceState(texture); },AssetState::Unloaded);
+                        ResourceManager::Get().ReleaseTexture(texture);
+                        Watch("texture reclamation",[=] { return ResourceManager::Get().GetResourceState(texture); },AssetState::Unloaded);
                     }
                 } else if (Is("materials")) {
-                    ResourceFactory::Get().AddResourceLocation("RenderingTestOutput","Sandbox.MaterialRoundTrip");
-                    const auto pbs=PBSMaterialFactory::Get().LoadMaterialJSON("Sandbox.PBSReloaded","PBS.json","Sandbox.MaterialRoundTrip");
-                    const auto unlit=UnlitMaterialFactory::Get().LoadMaterialJSON("Sandbox.UnlitReloaded","Unlit.json","Sandbox.MaterialRoundTrip");
-                    Watch("reload PBS",[=] { return PBSMaterialFactory::Get().GetState(pbs); });
-                    Watch("reload unlit",[=] { return UnlitMaterialFactory::Get().GetState(unlit); });
+                    ResourceManager::Get().AddResourceLocation("RenderingTestOutput","Sandbox.MaterialRoundTrip");
+                    const auto pbs=MaterialSystem::Get().LoadPBSMaterialJSON("Sandbox.PBSReloaded","PBS.json","Sandbox.MaterialRoundTrip");
+                    const auto unlit=MaterialSystem::Get().LoadUnlitMaterialJSON("Sandbox.UnlitReloaded","Unlit.json","Sandbox.MaterialRoundTrip");
+                    Watch("reload PBS",[=] { return MaterialSystem::Get().GetState(pbs); });
+                    Watch("reload unlit",[=] { return MaterialSystem::Get().GetState(unlit); });
                     SceneFactory::Get().SetMaterial(m_Scene,m_Orbit.Item,pbs);
                     SceneFactory::Get().SetMaterial(m_Scene,m_MaterialSample.Item,unlit);
                 } else m_Done=true;

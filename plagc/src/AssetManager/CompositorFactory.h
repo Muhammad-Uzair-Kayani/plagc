@@ -56,7 +56,6 @@ namespace plagc
         AssetStateRef SetWorkspaceBindings(WorkspaceHandle workspace, CameraHandle camera) { return SetWorkspaceBindings(workspace,camera.GetScene(),camera.AsSceneCamera()); }
     private:
         AssetStateRef BindStaticShadow(WorkspaceHandle,SceneHandle,SceneLightHandle,LocalShadowSlot);
-        static void RequireColorLUT(const CinematicSettings&);
         CompositorFactory() = default;
         template<typename T, typename... Args> void Submit(Args&&... args);
         RenderFrame* m_Frame = nullptr;

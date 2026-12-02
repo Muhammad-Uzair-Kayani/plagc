@@ -21,7 +21,11 @@ namespace plagc
 	class OgreMaterialSystem : public MaterialSystem
 	{
 	public:
-		OgreMaterialSystem(const std::string& hlmsPath);
+		void InitializeBackend(const std::string& hlmsPath) override;
+    private:
+        friend class MaterialSystem;
+        OgreMaterialSystem() = default;
+    public:
 		~OgreMaterialSystem() override;
 
 		MaterialHandle RegisterMaterial(

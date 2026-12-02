@@ -2,7 +2,7 @@
 #include <unordered_set>
 #include "CompositorFactory.h"
 #include "SceneFactory.h"
-#include "ResourceFactory.h"
+#include "Contracts/RenderSystem/ResourceManager.h"
 #include "CommandSystem/CompositorCommands.h"
 #include "CommandSystem/CommandAllocator.h"
 #include "PingPong/RenderFrame.h"
@@ -30,11 +30,6 @@ namespace plagc
             ValidatePipelineConfig(cfg);
         }
     }
-    void CompositorFactory::RequireColorLUT(const CinematicSettings& settings)
-    {
-        if (settings.ColorLUT && ResourceFactory::Get().RequireTextureKind(settings.ColorLUT.AsResource())!=TextureKind::Lookup2D)
-            throw std::invalid_argument("Color LUT requires a typed lookup texture");
-    }
     CompositorFactory& CompositorFactory::Get() { static CompositorFactory instance; return instance; }
     void CompositorFactory::Initialize(RenderFrame& frame)
     { if (m_Frame) throw std::logic_error("CompositorFactory already initialized"); m_Frame = &frame; }
@@ -48,7 +43,7 @@ namespace plagc
     }
     PipelineHandle CompositorFactory::CreatePipelineDefinition(const std::string& name, const PipelineConfig& config)
     {
-        if (name.empty()) throw std::invalid_argument("Pipeline name cannot be empty"); ValidateConfig(config); if (config.HDR) RequireColorLUT(config.HDR->Cinematic);
+        if (name.empty()) throw std::invalid_argument("Pipeline name cannot be empty"); ValidateConfig(config);
         std::lock_guard lock(m_Mutex); PipelineHandle handle{NextCompositorIdentity()}; auto state = NewRequest();
         m_Pipelines.emplace(handle.Value,state);
         try { Submit<CreatePipelineCommand>(handle,name,config,state); }
@@ -58,7 +53,6 @@ namespace plagc
     WorkspaceHandle CompositorFactory::CreateWorkspace(PipelineHandle pipeline, SceneHandle scene, SceneCameraHandle camera, bool enabled, TextureHandle target, ViewportSettings viewport)
     {
         ValidateViewport(viewport);
-        if (target) ResourceFactory::Get().RequireRenderTargetRequest(target.AsResource());
         RequireBindings(scene,camera);
         std::lock_guard lock(m_Mutex); Require(m_Pipelines,pipeline.Value);
         WorkspaceHandle handle{NextCompositorIdentity()}; auto state = NewRequest(); m_Workspaces.emplace(handle.Value,state);
@@ -70,8 +64,6 @@ namespace plagc
         TextureHandle primary,const std::vector<TextureHandle>& outputs,bool enabled)
     {
         if (outputs.empty()) return CreateWorkspace(pipeline,scene,camera,enabled,primary);
-        if (primary) ResourceFactory::Get().RequireRenderTargetRequest(primary.AsResource());
-        for (auto output:outputs) ResourceFactory::Get().RequireRenderTargetRequest(output.AsResource());
         RequireBindings(scene,camera);
         std::lock_guard lock(m_Mutex);
         Require(m_Pipelines,pipeline.Value);
@@ -84,7 +76,7 @@ namespace plagc
     }
     AssetStateRef CompositorFactory::UpdatePipelineDefinition(PipelineHandle handle, const PipelineConfig& config)
     {
-        ValidateConfig(config); if (config.HDR) RequireColorLUT(config.HDR->Cinematic); std::lock_guard lock(m_Mutex); Require(m_Pipelines,handle.Value); auto state = NewRequest();
+        ValidateConfig(config); std::lock_guard lock(m_Mutex); Require(m_Pipelines,handle.Value); auto state = NewRequest();
         Submit<UpdatePipelineCommand>(handle,config,state); return state;
     }
     void CompositorFactory::DestroyPipelineDefinition(PipelineHandle handle)
@@ -115,7 +107,6 @@ namespace plagc
     }
     AssetStateRef CompositorFactory::SetWorkspaceRenderTarget(WorkspaceHandle h, TextureHandle target)
     {
-        if (target) ResourceFactory::Get().RequireRenderTargetRequest(target.AsResource());
         std::lock_guard lock(m_Mutex); Require(m_Workspaces,h.Value); auto state=NewRequest();
         Submit<WorkspaceOutputCommand>(h,target,state); return state;
     }
@@ -135,7 +126,6 @@ namespace plagc
     {
         std::lock_guard lock(m_Mutex);
         Require(m_Workspaces,h.Value);
-        for (const auto output:outputs) ResourceFactory::Get().RequireRenderTargetRequest(output.AsResource());
         auto state=NewRequest();
         Submit<WorkspaceExternalOutputsCommand>(h,outputs,state);
         return state;
@@ -184,7 +174,7 @@ namespace plagc
     }
     AssetStateRef CompositorFactory::SetHDRSettings(WorkspaceHandle h, const HDRSettings& settings)
     {
-        ValidateHDRSettings(settings); RequireColorLUT(settings.Cinematic);
+        ValidateHDRSettings(settings);
         std::lock_guard lock(m_Mutex); Require(m_Workspaces,h.Value); auto state=NewRequest();
         Submit<WorkspaceHDRCommand>(h,settings,state); return state;
     }
@@ -208,7 +198,7 @@ namespace plagc
     }
     AssetStateRef CompositorFactory::SetCinematicSettings(WorkspaceHandle h,const CinematicSettings& settings)
     {
-        ValidateCinematicSettings(settings); RequireColorLUT(settings);
+        ValidateCinematicSettings(settings);
         std::lock_guard lock(m_Mutex); Require(m_Workspaces,h.Value); auto state=NewRequest();
         Submit<WorkspaceCinematicCommand>(h,settings,state); return state;
     }

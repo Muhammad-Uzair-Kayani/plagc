@@ -44,7 +44,7 @@ namespace plagc
         return MakeResourceKey("", name, group);
     }
 
-    void OgreResourceManager::AddResourceLocation(const std::string& path, const std::string& group, bool recursive)
+    void OgreResourceManager::RegisterResourceLocation(const std::string& path, const std::string& group, bool recursive)
     {
         namespace fs = std::filesystem;
         if (path.empty() || group.empty()) throw std::invalid_argument("Resource path and group cannot be empty");
@@ -207,7 +207,7 @@ namespace plagc
         return it == m_Resources.end() ? nullptr : it->second.TextureObject.get();
     }
 
-    void OgreResourceManager::ReleaseResource(ResourceHandle handle)
+    void OgreResourceManager::UnloadResource(ResourceHandle handle)
     {
         const auto it = m_Resources.find(handle);
         if (it == m_Resources.end()) throw std::runtime_error("Invalid or released resource handle");
