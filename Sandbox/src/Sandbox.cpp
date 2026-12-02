@@ -173,7 +173,7 @@ namespace
         void CreateScene()
         {
             auto& scenes=SceneFactory::Get();
-            m_Scene=scenes.CreateScene("Sandbox.Rendering",1);
+            m_Scene=scenes.CreateScene("Sandbox.Rendering",11);
             Watch("main scene",[this] { return SceneFactory::Get().GetSceneState(m_Scene); });
             m_Camera=scenes.CreateCamera(m_Scene,"MainCamera",60,0.1f,80);
             Watch("main camera",[this] { return SceneFactory::Get().GetCameraState(m_Scene,m_Camera); });

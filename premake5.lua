@@ -58,3 +58,4 @@ group ""
 
 include "plagc"
 include "Sandbox"
+include "GameEditor"

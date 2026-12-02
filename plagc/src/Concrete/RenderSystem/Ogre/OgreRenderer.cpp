@@ -137,6 +137,7 @@ namespace plagc
         m_ActiveCamera = nullptr;
     }
     void OgreRenderer::OnWindowResize() { m_Backend->OnWindowResize(); }
+
     void OgreRenderer::BeforeDestroyLight(const OgreSceneManager& scene,SceneLightHandle light)
     {
         if (m_CompositorSystem && m_CompositorSystem->HasStaticShadowLight(scene,light))
