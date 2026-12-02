@@ -26,7 +26,7 @@ namespace plagc
 
 		virtual void OnUpdate() override;
 
-		GLFWwindow* GetNativeWindow() const noexcept { return m_Window; }
+		GLFWwindow* GetNativeWindow() const noexcept override { return m_Window; }
 
 		WindowData* GetWindowsWindowData() const noexcept { return m_pimpl.get(); }
 

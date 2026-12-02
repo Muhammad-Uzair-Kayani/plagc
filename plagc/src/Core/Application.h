@@ -36,6 +36,8 @@ namespace plagc
 
 	protected:
 
+		GLFWwindow* GetWindow() const noexcept { return m_Window->GetNativeWindow(); }
+
 		// Stop producers and shut down application-owned systems.
 		void Shutdown();
 		Owner<EventBus> m_EventBus;

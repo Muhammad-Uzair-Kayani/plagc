@@ -3,6 +3,7 @@
 #include "AssetManager/ResourceFactory.h"
 #include "AssetManager/SceneFactory.h"
 #include "Core/Application.h"
+#include "EditorUI.h"
 #include "Core/log.h"
 
 namespace
@@ -12,6 +13,8 @@ namespace
     public:
         GameEditorApp()
         {
+            m_EditorUI.Initialize(GetWindow());
+
             auto& resources = plagc::ResourceFactory::Get();
             resources.InitializeMaterialSystem("Media");
             resources.AddResourceLocation("Media/packs/DebugPack", "GameEditor.Meshes");
@@ -36,6 +39,8 @@ namespace
             scenes.SetActiveScene(scene, camera);
             CLIENT_INFO("GameEditor preview scene requested");
         }
+    private:
+        EditorUI m_EditorUI;
     };
 }
 

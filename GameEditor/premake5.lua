@@ -10,6 +10,8 @@ project "GameEditor"
     debugdir ("%{cfg.targetdir}")
 
     files {
+        path.join(IMGUI_DIR, "backends/imgui_impl_glfw.cpp"),
+        path.join(IMGUI_DIR, "backends/imgui_impl_glfw.h"),
         path.join(ROOT_DIR, "GameEditor/src/**.h"),
         path.join(ROOT_DIR, "GameEditor/src/**.hpp"),
         path.join(ROOT_DIR, "GameEditor/src/**.hxx"),
@@ -25,6 +27,8 @@ project "GameEditor"
         path.join(ROOT_DIR, "GameEditor/src"),
         path.join(ROOT_DIR, "plagc/header"),
         path.join(ROOT_DIR, "plagc/src"),
+        IMGUI_DIR,
+        path.join(IMGUI_DIR, "backends"),
         path.join(GLFW_DIR, "include"),
         path.join(SPDLOG_DIR, "include"),
         path.join(ENTT_DIR, "src")
@@ -41,6 +45,7 @@ project "GameEditor"
 
     links {
         "plagc",
+        "ImGui",
         "GLFW",
         "spdlog",
         "EnTT"

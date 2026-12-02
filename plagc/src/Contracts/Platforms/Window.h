@@ -6,6 +6,8 @@
 #include <functional>
 #include <string>
 
+struct GLFWwindow;
+
 namespace plagc
 {
 	
@@ -16,6 +18,7 @@ namespace plagc
 		
 		virtual ~Window() noexcept = default;
 
+		virtual GLFWwindow* GetNativeWindow() const noexcept = 0;
 		virtual void OnUpdate() = 0;
 
 		virtual const int GetWidth() const noexcept = 0;

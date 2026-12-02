@@ -7,6 +7,11 @@ GLFW_DIR   = path.join(THIRD_PARTY_DIR, "glfw")
 SPDLOG_DIR = path.join(THIRD_PARTY_DIR, "spdlog")
 ENTT_DIR = path.join(THIRD_PARTY_DIR, "entt")
 
+IMGUI_DIR = path.join(THIRD_PARTY_DIR, "imgui")
+
+if not os.isfile(path.join(IMGUI_DIR, "imgui.h")) then
+    error("Missing ImGui submodule. Run: git submodule update --init --recursive")
+end
 if not os.isfile(path.join(GLFW_DIR, "include/GLFW/glfw3.h")) then
     error("Missing GLFW submodule. Run: git submodule update --init --recursive")
 end
@@ -50,6 +55,7 @@ group "Dependencies"
     include "Scripts/premake/GLFW.lua"
     include "Scripts/premake/SPDLOG.lua"
     include "Scripts/premake/ENTT.lua"
+    include "Scripts/premake/IMGUI.lua"
 
     include "Scripts/premake/OGRE.lua"
     createOgreProjects()
