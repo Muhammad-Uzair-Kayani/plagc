@@ -49,6 +49,10 @@ namespace plagc
         SceneLightHandle CreateDirectionalLight(SceneHandle scene, const std::string& name, const LightColor& color, float power);
         SceneLightHandle CreateSpotLight(SceneHandle scene, const std::string& name, const LightColor& color, float power, float range);
 
+        SceneItemHandle AttachMeshComponent(SceneHandle scene, SceneNodeHandle& node, const std::string& name, ResourceHandle mesh, MaterialHandle material, bool shadows);
+        SceneCameraHandle AttachCameraComponent(SceneHandle scene, SceneNodeHandle& node, const std::string& name, float fov, float nearClip, float farClip);
+        SceneLightHandle AttachLightComponent(SceneHandle scene, SceneNodeHandle& node, const std::string& name, LightType type, const LightColor& color, float power, float range);
+
         void DestroyNode(SceneHandle scene, SceneNodeHandle node);
         void DestroyItem(SceneHandle scene, SceneItemHandle item);
         void DestroyMesh(SceneHandle scene, SceneItemHandle item, SceneNodeHandle node);
@@ -121,6 +125,9 @@ namespace plagc
             AssetStateRef State;
             ObjectRequests Nodes, Items, Cameras, Lights;
         };
+        template<class H, class F>
+        H AttachComponent(SceneHandle scene, SceneNodeHandle& node, const std::string& name,
+            ObjectRequests SceneRequest::* objects, std::optional<LightType> type, F submit);
         AssetState GetObjectState(SceneHandle scene, std::uint64_t handle, ObjectRequests SceneRequest::* records) const;
         template<typename H> AssetState GetObjectState(SceneHandle scene, H handle, ObjectRequests SceneRequest::* records) const { return GetObjectState(scene,handle.Value,records); }
         std::unordered_map<SceneHandle, SceneRequest> m_RequestedScenes;

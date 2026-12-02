@@ -1,5 +1,4 @@
 #include "pch.h"
-#include "AssetManager/AreaLightFactory.h"
 #include "World.h"
 #include "ResourceComponents.h"
 #include "AssetManager/SceneFactory.h"
@@ -15,16 +14,8 @@ namespace plagc
 	void World::SetScene(SceneHandle scene)
 	{
 		if (scene == m_Scene) return;
-		// Do not retarget handles belonging to another scene.
-		for (const auto entity : m_Registry.view<ItemComponent>())
-			if (m_Registry.get<ItemComponent>(entity).Item != InvalidSceneItem || m_Registry.get<ItemComponent>(entity).Node != InvalidSceneNode)
-				throw std::logic_error("Destroy existing render entities before changing the World scene");
-		for (const auto entity : m_Registry.view<CameraComponent>())
-			if (m_Registry.get<CameraComponent>(entity).Handle != InvalidSceneCamera)
-				throw std::logic_error("Destroy existing cameras before changing the World scene");
-		for (const auto entity : m_Registry.view<LightComponent>())
-			if (m_Registry.get<LightComponent>(entity).Handle != InvalidSceneLight)
-				throw std::logic_error("Destroy existing lights before changing the World scene");
+		if (!m_Registry.view<RenderNodeComponent>().empty())
+			throw std::logic_error("Destroy render entities before changing scene");
 		m_RenderStates.clear();
 		m_Scene = scene;
 	}
@@ -48,20 +39,21 @@ namespace plagc
 				a.Orientation.Y == b.Orientation.Y && a.Orientation.Z == b.Orientation.Z;
 		}
 
-		Vector3 Forward(const Quaternion& q)
-		{
-			// Rotate the camera/light local -Z direction by the ECS quaternion.
-			const float n = q.W*q.W + q.X*q.X + q.Y*q.Y + q.Z*q.Z;
-			if (!(n > 0.0f) || !std::isfinite(n)) throw std::invalid_argument("Invalid render orientation");
-			return { -2.0f * (q.X*q.Z + q.W*q.Y) / n,
-				2.0f * (q.W*q.X - q.Y*q.Z) / n,
-				-1.0f + 2.0f * (q.X*q.X + q.Y*q.Y) / n };
-		}
 	}
 
 	void World::OnUpdate()
 	{
-		
+		auto view = m_Registry.view<const RenderNodeComponent, const TransformComponent>();
+		for (auto [entity, render, transform] : view.each())
+		{
+			auto last = m_RenderStates.find(entity);
+			if (last != m_RenderStates.end() && SameTransform(last->second, transform)) continue;
+			const auto& p = transform.Position;
+			const auto& s = transform.Scale;
+			const auto& q = transform.Orientation;
+			SceneFactory::Get().SetNodeTransform(m_Scene, render.Node, {p.X,p.Y,p.Z}, {s.X,s.Y,s.Z}, q.W,q.X,q.Y,q.Z);
+			m_RenderStates.insert_or_assign(entity, transform);
+		}
 	}
 
 	Entity World::CreateEntity(const std::string& name)
@@ -72,7 +64,7 @@ namespace plagc
 		Entity entity(handle, &m_Registry);
 		try
 		{
-			entity.AddComponent<TransformComponent>();
+			AddTransformComponent(entity);
 			if (!name.empty()) RenameEntity(entity, name);
 		}
 		catch (...)
@@ -97,13 +89,10 @@ namespace plagc
 			const auto state = factory.GetSceneState(m_Scene);
 			if (state == AssetState::Requested || state == AssetState::Loading || state == AssetState::Ready)
 			{
-				if (auto* item = m_Registry.try_get<ItemComponent>(handle))
+				if (auto* mesh = m_Registry.try_get<MeshComponent>(handle); mesh && mesh->Item)
 				{
-					if (item->Item && item->Node) factory.DestroyMesh(m_Scene, item->Item, item->Node);
-					else if (item->Item) factory.DestroyItem(m_Scene, item->Item);
-					else if (item->Node) factory.DestroyNode(m_Scene, item->Node);
-					item->Item = InvalidSceneItem;
-					item->Node = InvalidSceneNode;
+					factory.DestroyItem(m_Scene, mesh->Item);
+					mesh->Item = InvalidSceneItem;
 				}
 				if (auto* camera = m_Registry.try_get<CameraComponent>(handle); camera && camera->Handle)
 				{
@@ -114,6 +103,11 @@ namespace plagc
 				{
 					factory.DestroyLight(m_Scene, light->Handle);
 					light->Handle = InvalidSceneLight;
+				}
+				if (auto* node = m_Registry.try_get<RenderNodeComponent>(handle); node && node->Node)
+				{
+					factory.DestroyNode(m_Scene, node->Node);
+					node->Node = InvalidSceneNode;
 				}
 			}
 		}
@@ -206,97 +200,137 @@ namespace plagc
 		m_Registry.emplace_or_replace<ParentComponent>(child.GetHandle(), ParentComponent{parent.GetHandle()});
 	}
 
-	Entity World::CreateMeshEntity(const std::string& entityName, ResourceHandle mesh, MaterialHandle material, bool castShadows)
+	void World::RequireEntity(Entity entity) const
 	{
-		if (m_Scene == InvalidScene) throw std::logic_error("Assign a scene to World first");
-		auto entity = CreateEntity(entityName);
-		try
-		{
-			auto& item = entity.AddComponent<ItemComponent>(ItemComponent{
-				.Mesh = mesh,
-				.CastShadows = castShadows,
-				.Visible = true
-				});
-			entity.AddComponent<MaterialComponent>(MaterialComponent{ .Material = material });
-			const auto handles = SceneFactory::Get().CreateMeshItem(m_Scene, entityName, mesh, material, castShadows);
-			item.Node = handles.Node;
-			item.Item = handles.Item;
-		}
-		catch (...) { DestroyEntity(entity); throw; }
-		return entity;
+		if (entity.m_Registry != &m_Registry || !entity.IsValid())
+			throw std::invalid_argument("Expected a live entity in this World");
 	}
 
-	Entity World::CreatePointLightEntity(const std::string& entityName, const LightColor& color, float power, float range)
+	TransformComponent& World::AddTransformComponent(Entity entity)
 	{
-		if (m_Scene == InvalidScene) throw std::logic_error("Assign a scene to World first");
-		Entity entity = CreateEntity(entityName);
+		RequireEntity(entity);
+		return m_Registry.get_or_emplace<TransformComponent>(entity.GetHandle());
+	}
+
+	void World::RemoveTransformComponent(Entity entity)
+	{
+		RequireEntity(entity);
+		if (entity.HasComponent<RenderNodeComponent>())
+			throw std::logic_error("Render components require a transform");
+		m_Registry.remove<TransformComponent>(entity.GetHandle());
+	}
+
+	template<class T, class... Args>
+	T& World::AddLogic(Entity entity, TransformPolicy policy, Args&&... args)
+	{
+		RequireEntity(entity);
+		if (entity.HasComponent<T>()) throw std::logic_error("Component already exists");
+		if (policy == TransformPolicy::Remove && entity.HasComponent<RenderNodeComponent>())
+			throw std::logic_error("Render components require a transform");
+		auto& component = m_Registry.emplace<T>(entity.GetHandle(), std::forward<Args>(args)...);
+		if (policy == TransformPolicy::Remove) m_Registry.remove<TransformComponent>(entity.GetHandle());
+		return component;
+	}
+
+	ScoreComponent& World::AddScoreComponent(Entity entity, int value, TransformPolicy policy)
+	{
+		return AddLogic<ScoreComponent>(entity, policy, value);
+	}
+
+	TimerComponent& World::AddTimerComponent(Entity entity, float seconds, TransformPolicy policy)
+	{
+		return AddLogic<TimerComponent>(entity, policy, seconds);
+	}
+
+	template<class T, class F>
+	const T& World::AddSpatial(Entity entity, F attach)
+	{
+		RequireEntity(entity);
+		if (!m_Scene) throw std::logic_error("Assign a scene first");
+		if (entity.HasComponent<T>()) throw std::logic_error("Component already exists");
+		const auto id = entity.GetHandle();
+		const auto name = entity.HasComponent<NameComponent>() ? entity.GetComponent<NameComponent>().Name :
+			"Entity." + std::to_string(entt::to_integral(id));
+		const bool hadTransform = entity.HasComponent<TransformComponent>();
+		const bool hadNode = entity.HasComponent<RenderNodeComponent>();
+		auto& component = m_Registry.emplace<T>(id);
 		try
 		{
-			LightComponent light{};
-			light.Type = LightType::Point;
-			light.DiffuseColor = color;
-			light.SpecularColor = color;
+			AddTransformComponent(entity);
+			auto& node = m_Registry.get_or_emplace<RenderNodeComponent>(id);
+			attach(component, node.Node, name);
+		}
+		catch (...)
+		{
+			m_Registry.remove<T>(id);
+			if (!hadNode) m_Registry.remove<RenderNodeComponent>(id);
+			if (!hadTransform) m_Registry.remove<TransformComponent>(id);
+			throw;
+		}
+		return component;
+	}
+
+	const MeshComponent& World::AddMeshComponent(Entity entity, ResourceHandle mesh, MaterialHandle material, bool castShadows)
+	{
+		return AddSpatial<MeshComponent>(entity, [&](auto& component, auto& node, const auto& name) {
+			component.Item = SceneFactory::Get().AttachMeshComponent(m_Scene, node, name, mesh, material, castShadows);
+		});
+	}
+
+	const CameraComponent& World::AddCameraComponent(Entity entity, float fov, float nearClip, float farClip, bool primary)
+	{
+		return AddSpatial<CameraComponent>(entity, [&](auto& camera, auto& node, const auto& name) {
+			camera.FovYDegrees = fov;
+			camera.NearClip = nearClip;
+			camera.FarClip = farClip;
+			camera.IsPrimary = primary;
+			camera.Handle = SceneFactory::Get().AttachCameraComponent(m_Scene, node, name, fov, nearClip, farClip);
+		});
+	}
+
+	const LightComponent& World::AddLightComponent(Entity entity, LightType type, const LightColor& color, float power, float range)
+	{
+		return AddSpatial<LightComponent>(entity, [&](auto& light, auto& node, const auto& name) {
+			light.Type = type;
+			light.DiffuseColor = light.SpecularColor = color;
 			light.PowerScale = power;
 			light.Attenuation.Range = range;
-			auto& component = entity.AddComponent<LightComponent>(light);
-			component.Handle = SceneFactory::Get().CreatePointLight(m_Scene, entityName, color, power, range);
-		}
-		catch (...) { DestroyEntity(entity); throw; }
-		return entity;
+			light.CastShadows = type != LightType::Area;
+			light.Handle = SceneFactory::Get().AttachLightComponent(m_Scene, node, name, type, color, power, range);
+		});
 	}
 
-    Entity World::CreateAreaLightEntity(const std::string& entityName,const LightColor& color,float power,float range)
-    {
-        if (m_Scene == InvalidScene) throw std::logic_error("Assign a scene to World first");
-        auto entity=CreateEntity(entityName);
-        try {
-            LightComponent light{};
-            light.Type=LightType::Area;
-            light.DiffuseColor=light.SpecularColor=color;
-            light.PowerScale=power;
-            light.Attenuation.Range=range;
-            light.CastShadows=false;
-            auto& component=entity.AddComponent<LightComponent>(light);
-            component.Handle=AreaLightFactory::Get().CreateLight(m_Scene,entityName,color,power,range).AsSceneLight();
-        } catch (...) { DestroyEntity(entity); throw; }
-        return entity;
-    }
-
-	Entity World::CreateDirectionalLightEntity(const std::string& entityName, const LightColor& color, float power)
+	template<class F>
+	Entity World::CreateWith(const std::string& name, F attach)
 	{
-		if (m_Scene == InvalidScene) throw std::logic_error("Assign a scene to World first");
-		Entity entity = CreateEntity(entityName);
-		try
-		{
-			LightComponent light{};
-			light.Type = LightType::Directional;
-			light.DiffuseColor = color;
-			light.SpecularColor = color;
-			light.PowerScale = power;
-			auto& component = entity.AddComponent<LightComponent>(light);
-			component.Handle = SceneFactory::Get().CreateDirectionalLight(m_Scene, entityName, color, power);
-		}
+		auto entity = CreateEntity(name);
+		try { attach(entity); }
 		catch (...) { DestroyEntity(entity); throw; }
 		return entity;
 	}
 
-	Entity World::CreateCameraEntity(const std::string& entityName, float fovYDegrees, float nearClip, float farClip, bool isPrimary)
+	Entity World::CreateMeshEntity(const std::string& name, ResourceHandle mesh, MaterialHandle material, bool castShadows)
 	{
-		if (m_Scene == InvalidScene) throw std::logic_error("Assign a scene to World first");
-		Entity entity = CreateEntity(entityName);
-		try
-		{
-			CameraComponent cam{};
-			cam.Type = CameraType::Perspective;
-			cam.FovYDegrees = fovYDegrees;
-			cam.NearClip = nearClip;
-			cam.FarClip = farClip;
-			cam.IsPrimary = isPrimary;
-			auto& component = entity.AddComponent<CameraComponent>(cam);
-			component.Handle = SceneFactory::Get().CreateCamera(m_Scene, entityName, fovYDegrees, nearClip, farClip);
-		}
-		catch (...) { DestroyEntity(entity); throw; }
-		return entity;
+		return CreateWith(name, [&](Entity e) { AddMeshComponent(e, mesh, material, castShadows); });
 	}
 
+	Entity World::CreateCameraEntity(const std::string& name, float fov, float nearClip, float farClip, bool primary)
+	{
+		return CreateWith(name, [&](Entity e) { AddCameraComponent(e, fov, nearClip, farClip, primary); });
+	}
+
+	Entity World::CreatePointLightEntity(const std::string& name, const LightColor& color, float power, float range)
+	{
+		return CreateWith(name, [&](Entity e) { AddLightComponent(e, LightType::Point, color, power, range); });
+	}
+
+	Entity World::CreateAreaLightEntity(const std::string& name, const LightColor& color, float power, float range)
+	{
+		return CreateWith(name, [&](Entity e) { AddLightComponent(e, LightType::Area, color, power, range); });
+	}
+
+	Entity World::CreateDirectionalLightEntity(const std::string& name, const LightColor& color, float power)
+	{
+		return CreateWith(name, [&](Entity e) { AddLightComponent(e, LightType::Directional, color, power); });
+	}
 }

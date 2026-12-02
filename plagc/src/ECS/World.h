@@ -38,7 +38,14 @@ namespace plagc
 		void SetParent(Entity child, Entity parent);
 		Entity GetEntity(entt::entity handle);
 
-		// --- 3. Entity Prefab Builders ---
+		TransformComponent& AddTransformComponent(Entity entity);
+		void RemoveTransformComponent(Entity entity);
+		ScoreComponent& AddScoreComponent(Entity entity, int value = 0, TransformPolicy policy = TransformPolicy::Keep);
+		TimerComponent& AddTimerComponent(Entity entity, float seconds = 0, TransformPolicy policy = TransformPolicy::Keep);
+		const MeshComponent& AddMeshComponent(Entity entity, ResourceHandle mesh, MaterialHandle material = InvalidMaterial, bool castShadows = true);
+		const CameraComponent& AddCameraComponent(Entity entity, float fov = 60, float nearClip = 0.1f, float farClip = 1000, bool primary = true);
+		const LightComponent& AddLightComponent(Entity entity, LightType type, const LightColor& color, float power = 1, float range = 50);
+
 		Entity CreateMeshEntity(
 			const std::string& entityName,
 			ResourceHandle mesh,
@@ -72,16 +79,11 @@ namespace plagc
 
 	private:
 		SceneHandle m_Scene = InvalidScene;
-		struct RenderState
-		{
-			TransformComponent Transform;
-			SceneNodeHandle Node = InvalidSceneNode;
-			SceneItemHandle Item = InvalidSceneItem;
-			SceneCameraHandle Camera = InvalidSceneCamera;
-			SceneLightHandle Light = InvalidSceneLight;
-			MaterialHandle Material = InvalidMaterial;
-		};
-		std::unordered_map<entt::entity, RenderState> m_RenderStates;
+		void RequireEntity(Entity entity) const;
+		template<class T, class... Args> T& AddLogic(Entity, TransformPolicy, Args&&...);
+		template<class T, class F> const T& AddSpatial(Entity, F);
+		template<class F> Entity CreateWith(const std::string&, F);
+		std::unordered_map<entt::entity, TransformComponent> m_RenderStates;
 		entt::registry m_Registry;
 		std::unordered_map<std::string, entt::entity> m_EntitiesByName;
 	};

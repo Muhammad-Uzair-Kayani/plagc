@@ -61,7 +61,7 @@ namespace plagc
         if (m_SceneManager) Ogre::Root::getSingleton().destroySceneManager(m_SceneManager);
     }
 
-    Camera* OgreSceneManager::CreateCamera(SceneCameraHandle handle, const std::string& name)
+    Camera* OgreSceneManager::CreateCamera(SceneCameraHandle handle, const std::string& name, SceneNodeHandle parent)
     {
         if (name.empty()) throw std::invalid_argument("Camera name cannot be empty");
         if (!handle || GetCamera(name)) throw std::invalid_argument("Invalid or duplicate camera identity");
@@ -70,6 +70,11 @@ namespace plagc
         Ogre::Camera* native = m_SceneManager->createCamera(name);
         try
         {
+            if (parent)
+            {
+                if (auto* previous = native->getParentSceneNode()) previous->detachObject(native);
+                RequireNode(parent)->attachObject(native);
+            }
             CameraRecord record{ name, Owner<Camera>(new OgreCamera(native)), native };
             auto [it, inserted] = m_Cameras.emplace(handle, std::move(record));
             return it->second.Wrapper.get();

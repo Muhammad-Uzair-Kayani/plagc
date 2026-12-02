@@ -30,7 +30,7 @@ namespace plagc
     public:
         virtual ~SceneManager() = default;
 
-        virtual Camera* CreateCamera(SceneCameraHandle handle, const std::string& name) = 0;
+        virtual Camera* CreateCamera(SceneCameraHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) = 0;
         virtual Camera* GetCamera(const std::string& name) const = 0;
         virtual void DestroyCamera(const std::string& name) = 0;
         virtual Camera* GetCamera(SceneCameraHandle handle) const = 0;

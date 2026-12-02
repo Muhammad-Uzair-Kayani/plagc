@@ -19,6 +19,11 @@ namespace plagc
 		float Z = 0.0f;
 	};
 
+	enum class TransformPolicy { Keep, Remove };
+
+	struct ScoreComponent { int Value = 0; };
+	struct TimerComponent { float RemainingSeconds = 0.0f; };
+
 	// 1. Optional Debug / Lookup Name (Used on ECS side for GetEntityByName)
 	struct NameComponent
 	{

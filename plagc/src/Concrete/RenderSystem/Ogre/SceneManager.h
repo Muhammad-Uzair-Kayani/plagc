@@ -27,7 +27,7 @@ namespace plagc
         OgreSceneManager(const std::string& name, MaterialSystem& materials, std::size_t workerThreads);
         ~OgreSceneManager() override;
 
-        Camera* CreateCamera(SceneCameraHandle handle, const std::string& name) override;
+        Camera* CreateCamera(SceneCameraHandle handle, const std::string& name, SceneNodeHandle parent = InvalidSceneNode) override;
         Camera* GetCamera(const std::string& name) const override;
         void DestroyCamera(const std::string& name) override;
         Camera* GetCamera(SceneCameraHandle handle) const override;

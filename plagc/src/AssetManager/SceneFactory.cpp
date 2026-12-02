@@ -197,6 +197,70 @@ namespace plagc
         return ObjectState(object->second);
     }
 
+    template<class H, class F>
+    H SceneFactory::AttachComponent(SceneHandle scene, SceneNodeHandle& node, const std::string& name,
+        ObjectRequests SceneRequest::* objects, std::optional<LightType> type, F submit)
+    {
+        std::lock_guard lock(m_SceneMutex);
+        RequireScene(scene);
+        auto& record = m_RequestedScenes.at(scene);
+        auto target = node;
+        AssetStateRef newNode;
+        H object{NextSceneObjectIdentity()};
+        auto& request = ReserveObject(record.*objects, object, name);
+        request.Type = type;
+        try
+        {
+            if (target) RequireAvailable(RequireObject(record.Nodes, target));
+            else
+            {
+                target = SceneNodeHandle{NextSceneObjectIdentity()};
+                newNode = ReserveObject(record.Nodes, target, name).State;
+            }
+            submit(target, newNode, object, request.State);
+        }
+        catch (...)
+        {
+            request.State->store(AssetState::Unloaded);
+            if (newNode) newNode->store(AssetState::Unloaded);
+            throw;
+        }
+        node = target;
+        return object;
+    }
+
+    SceneItemHandle SceneFactory::AttachMeshComponent(SceneHandle scene, SceneNodeHandle& node, const std::string& name,
+        ResourceHandle mesh, MaterialHandle material, bool shadows)
+    {
+        if (mesh == InvalidResource) throw std::invalid_argument("Expected a mesh resource");
+        return AttachComponent<SceneItemHandle>(scene, node, name, &SceneRequest::Items, {}, [&](auto target, auto newNode, auto item, auto state) {
+            SubmitCommand<AttachSceneComponentCommand<CreateSceneItemCommand>>(scene, target, name, newNode,
+                scene, item, name, mesh, target, material, shadows, state);
+        });
+    }
+
+    SceneCameraHandle SceneFactory::AttachCameraComponent(SceneHandle scene, SceneNodeHandle& node, const std::string& name,
+        float fov, float nearClip, float farClip)
+    {
+        RenderingValidation::Clip(nearClip, farClip, true);
+        if (!(fov > 0 && fov < 179)) throw std::invalid_argument("Invalid FOV");
+        return AttachComponent<SceneCameraHandle>(scene, node, name, &SceneRequest::Cameras, {}, [&](auto target, auto newNode, auto camera, auto state) {
+            SubmitCommand<AttachSceneComponentCommand<CreateSceneCameraCommand>>(scene, target, name, newNode,
+                scene, camera, name, fov, nearClip, farClip, state, target);
+        });
+    }
+
+    SceneLightHandle SceneFactory::AttachLightComponent(SceneHandle scene, SceneNodeHandle& node, const std::string& name,
+        LightType type, const LightColor& color, float power, float range)
+    {
+        RenderingValidation::NonNegative({color.R, color.G, color.B, power});
+        if (type != LightType::Directional) RenderingValidation::Positive({range});
+        return AttachComponent<SceneLightHandle>(scene, node, name, &SceneRequest::Lights, type, [&](auto target, auto newNode, auto light, auto state) {
+            SubmitCommand<AttachSceneComponentCommand<CreateSceneLightCommand>>(scene, target, name, newNode,
+                scene, light, name, type, color, power, range, state, target);
+        });
+    }
+
     SceneNodeHandle SceneFactory::CreateNode(SceneHandle scene, const std::string& name, SceneNodeHandle parent)
     {
         std::lock_guard lock(m_SceneMutex);

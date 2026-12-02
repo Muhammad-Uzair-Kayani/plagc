@@ -181,11 +181,40 @@ namespace plagc
         AssetOperation m_NodeOperation, m_ItemOperation;
     };
 
+    template<class ObjectCommand>
+    class AttachSceneComponentCommand final : public Command
+    {
+    public:
+        template<class... Args>
+        AttachSceneComponentCommand(SceneHandle scene, SceneNodeHandle node, const std::string& name,
+            AssetStateRef nodeState, Args&&... args)
+            : m_Scene(scene), m_Node(node), m_Name(name), m_CreateNode(bool(nodeState)),
+              m_NodeOperation(std::move(nodeState)), m_Object(std::forward<Args>(args)...) {}
+
+        void Execute(RenderContext& context) override
+        {
+            if (!m_CreateNode) { m_Object.Execute(context); return; }
+            m_NodeOperation.Execute([&] {
+                auto& scene = context.GetSceneManager(m_Scene);
+                scene.CreateNode(m_Node, m_Name);
+                try { m_Object.Execute(context); }
+                catch (...) { scene.DestroyNode(m_Node); throw; }
+            });
+        }
+    private:
+        SceneHandle m_Scene;
+        SceneNodeHandle m_Node;
+        std::string m_Name;
+        bool m_CreateNode;
+        AssetOperation m_NodeOperation;
+        ObjectCommand m_Object;
+    };
+
     class CreateSceneCameraCommand final : public Command
     {
     public:
-        CreateSceneCameraCommand(SceneHandle scene, SceneCameraHandle handle, std::string name, float fovYDegrees, float nearClip, float farClip, AssetStateRef state = {})
-            : m_Scene(scene), m_Handle(handle), m_Name(std::move(name)), m_Fov(fovYDegrees), m_Near(nearClip), m_Far(farClip), m_Operation(std::move(state)) {}
+        CreateSceneCameraCommand(SceneHandle scene, SceneCameraHandle handle, std::string name, float fovYDegrees, float nearClip, float farClip, AssetStateRef state = {}, SceneNodeHandle node = InvalidSceneNode)
+            : m_Scene(scene), m_Handle(handle), m_Name(std::move(name)), m_Fov(fovYDegrees), m_Near(nearClip), m_Far(farClip), m_Node(node), m_Operation(std::move(state)) {}
 
         void Execute(RenderContext& context) override
         {
@@ -194,7 +223,7 @@ namespace plagc
                 auto& scene = context.GetSceneManager(m_Scene);
                 RenderingValidation::Clip(m_Near,m_Far,true);
                 if (!(m_Fov>0 && m_Fov<179)) throw std::invalid_argument("Invalid FOV");
-                auto* camera = scene.CreateCamera(m_Handle, m_Name);
+                auto* camera = scene.CreateCamera(m_Handle, m_Name, m_Node);
                 try
                 {
                     camera->SetPerspective(m_Fov, 16.0f / 9.0f, m_Near, m_Far);
@@ -209,14 +238,15 @@ namespace plagc
         SceneCameraHandle m_Handle;
         std::string m_Name;
         float m_Fov, m_Near, m_Far;
+        SceneNodeHandle m_Node;
         AssetOperation m_Operation;
     };
 
     class CreateSceneLightCommand final : public Command
     {
     public:
-        CreateSceneLightCommand(SceneHandle scene, SceneLightHandle handle, std::string name, LightType type, const LightColor& color, float power, float range, AssetStateRef state = {})
-            : m_Scene(scene), m_Handle(handle), m_Name(std::move(name)), m_Type(type), m_Color(color), m_Power(power), m_Range(range), m_Operation(std::move(state)) {}
+        CreateSceneLightCommand(SceneHandle scene, SceneLightHandle handle, std::string name, LightType type, const LightColor& color, float power, float range, AssetStateRef state = {}, SceneNodeHandle node = InvalidSceneNode)
+            : m_Scene(scene), m_Handle(handle), m_Name(std::move(name)), m_Type(type), m_Color(color), m_Power(power), m_Range(range), m_Node(node), m_Operation(std::move(state)) {}
 
         void Execute(RenderContext& context) override
         {
@@ -228,10 +258,10 @@ namespace plagc
                 Light* light = nullptr;
                 switch (m_Type)
                 {
-                case LightType::Point: light = scene.CreatePointLight(m_Handle, m_Name); break;
-                case LightType::Directional: light = scene.CreateDirectionalLight(m_Handle, m_Name); break;
-                case LightType::Spot: light = scene.CreateSpotLight(m_Handle, m_Name); break;
-                case LightType::Area: light = scene.CreateAreaLight(m_Handle, m_Name); break;
+                case LightType::Point: light = scene.CreatePointLight(m_Handle, m_Name, m_Node); break;
+                case LightType::Directional: light = scene.CreateDirectionalLight(m_Handle, m_Name, m_Node); break;
+                case LightType::Spot: light = scene.CreateSpotLight(m_Handle, m_Name, m_Node); break;
+                case LightType::Area: light = scene.CreateAreaLight(m_Handle, m_Name, m_Node); break;
                 default: throw std::invalid_argument("Unsupported light type");
                 }
                 try
@@ -253,6 +283,7 @@ namespace plagc
         LightType m_Type;
         LightColor m_Color;
         float m_Power, m_Range;
+        SceneNodeHandle m_Node;
         AssetOperation m_Operation;
     };
 

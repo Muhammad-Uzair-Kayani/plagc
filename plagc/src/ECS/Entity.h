@@ -1,5 +1,6 @@
 #pragma once
 #include "Components.h"
+#include "ResourceComponents.h"
 #include <entt/entt.hpp>
 #include <stdexcept>
 #include <type_traits>
@@ -16,7 +17,7 @@ namespace plagc
 		template<typename T, typename... Args>
 		T& AddComponent(Args&&... args)
 		{
-			static_assert(!IsManaged<T>, "Use World to change entity names or hierarchy");
+			static_assert(!IsManaged<T>, "Use the World component API");
 			RequireValid();
 			return m_Registry->emplace<T>(m_Handle, std::forward<Args>(args)...);
 		}
@@ -24,7 +25,7 @@ namespace plagc
 		template<typename T, typename... Args>
 		T& AddOrReplaceComponent(Args&&... args)
 		{
-			static_assert(!IsManaged<T>, "Use World to change entity names or hierarchy");
+			static_assert(!IsManaged<T>, "Use the World component API");
 			RequireValid();
 			return m_Registry->emplace_or_replace<T>(m_Handle, std::forward<Args>(args)...);
 		}
@@ -33,7 +34,7 @@ namespace plagc
 		decltype(auto) GetComponent()
 		{
 			RequireValid();
-			if constexpr (IsManaged<T>)
+			if constexpr (IsManaged<T> && !std::is_same_v<T, TransformComponent> && !std::is_same_v<T, ScoreComponent> && !std::is_same_v<T, TimerComponent>)
 				return std::as_const(*m_Registry).get<T>(m_Handle);
 			else
 				return m_Registry->get<T>(m_Handle);
@@ -55,7 +56,7 @@ namespace plagc
 		template<typename T>
 		void RemoveComponent()
 		{
-			static_assert(!IsManaged<T>, "Use World to change entity names or hierarchy");
+			static_assert(!IsManaged<T>, "Use the World component API");
 			RequireValid();
 			m_Registry->remove<T>(m_Handle);
 		}
@@ -85,7 +86,11 @@ namespace plagc
 
 		template<typename T>
 		static constexpr bool IsManaged = std::is_same_v<std::remove_cvref_t<T>, NameComponent> ||
-			std::is_same_v<std::remove_cvref_t<T>, ParentComponent>;
+			std::is_same_v<std::remove_cvref_t<T>, ParentComponent> ||
+			std::is_same_v<T, TransformComponent> || std::is_same_v<T, MeshComponent> ||
+			std::is_same_v<T, RenderNodeComponent> || std::is_same_v<T, CameraComponent> ||
+			std::is_same_v<T, LightComponent> || std::is_same_v<T, ScoreComponent> ||
+			std::is_same_v<T, TimerComponent>;
 
 		void RequireValid() const
 		{

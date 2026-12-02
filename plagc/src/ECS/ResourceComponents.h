@@ -8,20 +8,14 @@
 
 namespace plagc
 {
-	// 4. Renderable Mesh Instance (renderer owns the actual object)
-	struct ItemComponent
+	struct RenderNodeComponent
 	{
-		ResourceHandle Mesh = InvalidResource;
-		bool CastShadows = true;
-		bool Visible = true;
 		SceneNodeHandle Node = InvalidSceneNode;
-		SceneItemHandle Item = InvalidSceneItem;
 	};
 
-	// 5. Surface Material (Textures & PBR properties live inside MaterialSystem under this handle)
-	struct MaterialComponent
+	struct MeshComponent
 	{
-		MaterialHandle Material = InvalidMaterial;
+		SceneItemHandle Item = InvalidSceneItem;
 	};
 
 	// 6. Light Emitter (renderer owns the actual object)
